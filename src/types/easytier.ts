@@ -221,7 +221,7 @@ export function createEmptyProfile(name = "新组网"): NetworkProfile {
     secureModeEnabled: false,
     credentialSecret: "",
     peers: [{ protocol: "tcp", host: "public.easytier.top", port: 11010, peerPublicKey: "" }],
-    defaultProtocol: "tcp",
+    defaultProtocol: "udp",
     devName: "",
     mtu: null,
     rpcPortal: "127.0.0.1:15888",

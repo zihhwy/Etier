@@ -193,7 +193,7 @@ pub struct NetworkProfile {
 fn default_true() -> bool { true }
 fn default_net_len() -> u8 { 24 }
 fn default_net_name() -> String { "easytier".to_string() }
-fn default_proto() -> String { "tcp".to_string() }
+fn default_proto() -> String { "udp".to_string() }
 fn default_rpc_portal() -> String { "127.0.0.1:15888".to_string() }
 fn default_socks5_port() -> u16 { 1080 }
 fn default_vpn_portal_cidr() -> String { "10.14.14.0/24".to_string() }
@@ -232,7 +232,7 @@ impl Default for NetworkProfile {
                 port: 11010,
                 peer_public_key: String::new(),
             }],
-            default_protocol: "tcp".to_string(),
+            default_protocol: "udp".to_string(),
             dev_name: String::new(),
             mtu: None,
             rpc_portal: "127.0.0.1:15888".to_string(),
