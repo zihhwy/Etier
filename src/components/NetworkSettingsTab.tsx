@@ -266,10 +266,10 @@ export const NetworkSettingsTab: React.FC<NetworkSettingsTabProps> = ({
         <>
           {/* 2. BASIC SETTINGS (Matches Official EasyTier GUI Screenshot!) */}
           <div className="nd-card p-3.5 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-[13px] font-semibold">基础设置</span>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[13px] font-semibold whitespace-nowrap shrink-0">基础设置</span>
               <input
-                className="nd-input w-36 text-[12px]"
+                className="nd-input w-44 shrink-0 text-[12px]"
                 style={{ padding: "3px 8px" }}
                 placeholder="档案备注名"
                 value={profile.name}
@@ -293,19 +293,19 @@ export const NetworkSettingsTab: React.FC<NetworkSettingsTabProps> = ({
               </div>
               <div className="flex items-center gap-2">
                 <input
-                  className="nd-input font-mono flex-1"
+                  className="nd-input font-mono flex-1 min-w-0"
                   disabled={profile.dhcp}
                   placeholder={profile.dhcp ? "已启用 DHCP，由组网自动分配" : "例如 10.144.144.1"}
                   value={profile.dhcp ? "" : profile.virtualIpv4}
                   onChange={(e) => patchProfile({ virtualIpv4: e.target.value })}
                 />
-                <span style={{ color: "var(--nd-text3)" }}>/</span>
+                <span className="shrink-0" style={{ color: "var(--nd-text3)" }}>/</span>
                 <input
                   type="number"
                   min={1}
                   max={32}
                   disabled={profile.dhcp}
-                  className="nd-input font-mono w-16 text-center"
+                  className="nd-input font-mono w-[72px] shrink-0 text-center"
                   value={profile.networkLength}
                   onChange={(e) =>
                     patchProfile({ networkLength: Math.max(1, Math.min(32, Number(e.target.value) || 24)) })
@@ -396,7 +396,7 @@ export const NetworkSettingsTab: React.FC<NetworkSettingsTabProps> = ({
                 {profile.peers.map((peer, idx) => (
                   <div key={idx} className="flex items-center gap-1.5">
                     <select
-                      className="nd-select w-[82px] font-mono text-[12px]"
+                      className="nd-select w-[82px] shrink-0 font-mono text-[12px]"
                       value={peer.protocol}
                       onChange={(e) => {
                         const proto = e.target.value;
@@ -416,7 +416,7 @@ export const NetworkSettingsTab: React.FC<NetworkSettingsTabProps> = ({
                       ))}
                     </select>
                     <input
-                      className="nd-input font-mono flex-1"
+                      className="nd-input font-mono flex-1 min-w-0"
                       placeholder="public.easytier.top"
                       value={peer.host}
                       onChange={(e) => {
@@ -425,10 +425,10 @@ export const NetworkSettingsTab: React.FC<NetworkSettingsTabProps> = ({
                         patchProfile({ peers: next });
                       }}
                     />
-                    <span style={{ color: "var(--nd-text3)" }}>:</span>
+                    <span className="shrink-0" style={{ color: "var(--nd-text3)" }}>:</span>
                     <input
                       type="number"
-                      className="nd-input font-mono w-[74px]"
+                      className="nd-input font-mono w-[82px] shrink-0 text-center"
                       value={peer.port}
                       onChange={(e) => {
                         const next = [...profile.peers];

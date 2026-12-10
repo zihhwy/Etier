@@ -86,185 +86,188 @@ html, body, #root {
   -webkit-font-smoothing: antialiased;
 }
 
-.nd-card {
-  background: var(--nd-card);
-  border: 1px solid var(--nd-border);
-  border-radius: 10px;
-}
+@layer components {
+  .nd-card {
+    background: var(--nd-card);
+    border: 1px solid var(--nd-border);
+    border-radius: 10px;
+  }
 
-.nd-btn {
-  background: var(--nd-card);
-  color: var(--nd-text);
-  border: 1px solid var(--nd-border-strong);
-  border-radius: 6px;
-  font-size: 12px;
-  padding: 5px 11px;
-  cursor: pointer;
-  transition: background 0.14s ease, opacity 0.14s ease;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-}
-.nd-btn:hover:not(:disabled) {
-  background: var(--nd-card-hover);
-}
-.nd-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
+  .nd-btn {
+    background: var(--nd-card);
+    color: var(--nd-text);
+    border: 1px solid var(--nd-border-strong);
+    border-radius: 6px;
+    font-size: 12px;
+    padding: 5px 11px;
+    cursor: pointer;
+    transition: background 0.14s ease, opacity 0.14s ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+  .nd-btn:hover:not(:disabled) {
+    background: var(--nd-card-hover);
+  }
+  .nd-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
 
-.nd-btn-primary {
-  background: var(--nd-accent);
-  color: var(--nd-on-accent);
-  border: 1px solid transparent;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  padding: 5px 12px;
-  cursor: pointer;
-  transition: filter 0.14s ease, opacity 0.14s ease;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-}
-.nd-btn-primary:hover:not(:disabled) {
-  filter: brightness(1.08);
-}
-.nd-btn-primary:disabled {
-  opacity: 0.48;
-  cursor: not-allowed;
-}
+  .nd-btn-primary {
+    background: var(--nd-accent);
+    color: var(--nd-on-accent);
+    border: 1px solid transparent;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 12px;
+    cursor: pointer;
+    transition: filter 0.14s ease, opacity 0.14s ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+  .nd-btn-primary:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+  .nd-btn-primary:disabled {
+    opacity: 0.48;
+    cursor: not-allowed;
+  }
 
-.nd-title-btn {
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--nd-text2);
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  transition: background 0.14s ease, color 0.14s ease;
-}
-.nd-title-btn:hover {
-  background: var(--nd-card);
-  color: var(--nd-text);
-}
+  .nd-title-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--nd-text2);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    transition: background 0.14s ease, color 0.14s ease;
+  }
+  .nd-title-btn:hover {
+    background: var(--nd-card);
+    color: var(--nd-text);
+  }
 
-/* Windows 11 Toggle Switch (38 x 20, 12px knob traveling 18px) */
-.nd-toggle {
-  width: 38px;
-  height: 20px;
-  border-radius: 10px;
-  border: 1px solid var(--nd-border-strong);
-  background: transparent;
-  position: relative;
-  cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
-  flex-shrink: 0;
-  padding: 0;
-}
-.nd-toggle::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--nd-text2);
-  transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), background 0.15s ease;
-}
-.nd-toggle[data-checked="true"] {
-  background: var(--nd-accent);
-  border-color: var(--nd-accent);
-}
-.nd-toggle[data-checked="true"]::after {
-  transform: translateX(18px);
-  background: var(--nd-on-accent);
-}
+  /* Windows 11 Toggle Switch (38 x 20, 12px knob traveling 18px) */
+  .nd-toggle {
+    width: 38px;
+    height: 20px;
+    border-radius: 10px;
+    border: 1px solid var(--nd-border-strong);
+    background: transparent;
+    position: relative;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+    flex-shrink: 0;
+    padding: 0;
+  }
+  .nd-toggle::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--nd-text2);
+    transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), background 0.15s ease;
+  }
+  .nd-toggle[data-checked="true"] {
+    background: var(--nd-accent);
+    border-color: var(--nd-accent);
+  }
+  .nd-toggle[data-checked="true"]::after {
+    transform: translateX(18px);
+    background: var(--nd-on-accent);
+  }
 
-/* Segmented switch */
-.nd-segment-box {
-  background: var(--nd-card);
-  border: 1px solid var(--nd-border);
-  border-radius: 8px;
-  padding: 2px;
-  display: inline-flex;
-  gap: 2px;
-}
-.nd-segment {
-  border: none;
-  background: transparent;
-  color: var(--nd-text2);
-  font-size: 12px;
-  padding: 4px 10px;
-  border-radius: 6px;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  transition: background 0.14s ease, color 0.14s ease;
-}
-.nd-segment[data-active="true"] {
-  background: var(--nd-accent-subtle);
-  color: var(--nd-accent);
-  font-weight: 600;
-}
+  /* Segmented switch */
+  .nd-segment-box {
+    background: var(--nd-card);
+    border: 1px solid var(--nd-border);
+    border-radius: 8px;
+    padding: 2px;
+    display: inline-flex;
+    gap: 2px;
+  }
+  .nd-segment {
+    border: none;
+    background: transparent;
+    color: var(--nd-text2);
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: background 0.14s ease, color 0.14s ease;
+  }
+  .nd-segment[data-active="true"] {
+    background: var(--nd-accent-subtle);
+    color: var(--nd-accent);
+    font-weight: 600;
+  }
 
-/* Pivot underline tabs */
-.nd-pivot {
-  font-size: 13px;
-  color: var(--nd-text2);
-  padding: 10px 0;
-  margin-right: 18px;
-  border: none;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: color 0.14s ease, border-color 0.14s ease;
-}
-.nd-pivot:hover {
-  color: var(--nd-text);
-}
-.nd-pivot[data-active="true"] {
-  color: var(--nd-text);
-  font-weight: 600;
-  border-bottom-color: var(--nd-accent);
-}
+  /* Pivot underline tabs */
+  .nd-pivot {
+    font-size: 13px;
+    color: var(--nd-text2);
+    padding: 10px 0;
+    margin-right: 18px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color 0.14s ease, border-color 0.14s ease;
+  }
+  .nd-pivot:hover {
+    color: var(--nd-text);
+  }
+  .nd-pivot[data-active="true"] {
+    color: var(--nd-text);
+    font-weight: 600;
+    border-bottom-color: var(--nd-accent);
+  }
 
-.nd-input {
-  width: 100%;
-  background: var(--nd-dialog);
-  color: var(--nd-text);
-  border: 1px solid var(--nd-border-strong);
-  border-radius: 6px;
-  padding: 6px 10px;
-  font-size: 12.5px;
-  outline: none;
-  user-select: text;
-}
-.nd-input:focus {
-  border-color: var(--nd-accent);
-  box-shadow: 0 0 0 1px var(--nd-accent);
-}
+  .nd-input {
+    width: 100%;
+    min-width: 0;
+    background: var(--nd-dialog);
+    color: var(--nd-text);
+    border: 1px solid var(--nd-border-strong);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 12.5px;
+    outline: none;
+    user-select: text;
+  }
+  .nd-input:focus {
+    border-color: var(--nd-accent);
+    box-shadow: 0 0 0 1px var(--nd-accent);
+  }
 
-.nd-select {
-  background: var(--nd-dialog);
-  color: var(--nd-text);
-  border: 1px solid var(--nd-border-strong);
-  border-radius: 6px;
-  padding: 5px 8px;
-  font-size: 12.5px;
-  outline: none;
-}
-.nd-select:focus {
-  border-color: var(--nd-accent);
+  .nd-select {
+    background: var(--nd-dialog);
+    color: var(--nd-text);
+    border: 1px solid var(--nd-border-strong);
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-size: 12.5px;
+    outline: none;
+  }
+  .nd-select:focus {
+    border-color: var(--nd-accent);
+  }
 }
 
 @keyframes radarSpin {
