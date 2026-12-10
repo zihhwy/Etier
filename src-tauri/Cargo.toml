@@ -1,6 +1,6 @@
 [package]
 name = "etier"
-version = "1.0.3"
+version = "1.0.4"
 description = "Etier — Fluent Windows 11 GUI for EasyTier with independent core management"
 authors = ["Etier"]
 edition = "2021"

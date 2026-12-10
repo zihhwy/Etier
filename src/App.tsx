@@ -77,11 +77,14 @@ export const App: React.FC = () => {
   const [settings, setSettings] = useState<AppSettings>(FALLBACK_SETTINGS);
   const [isDark, setIsDark] = useState<boolean>(() => resolveIsDark("system"));
 
-  const applyThemeAttributes = (s: AppSettings, dark: boolean) => {
+  const applyThemeAttributes = (s: AppSettings, dark: boolean, effectiveBackdrop?: string, isWin11?: boolean) => {
     const html = document.documentElement;
     html.classList.toggle("dark", dark);
     html.setAttribute("data-accent", s.accent || "cyan");
-    html.setAttribute("data-backdrop", s.backdrop || "mica");
+    html.setAttribute("data-backdrop", effectiveBackdrop || s.backdrop || "mica");
+    if (isWin11 !== undefined) {
+      html.setAttribute("data-win-legacy", isWin11 ? "false" : "true");
+    }
   };
 
   useEffect(() => {
@@ -101,7 +104,19 @@ export const App: React.FC = () => {
         const dark = resolveIsDark(s.themeMode);
         setIsDark(dark);
         applyThemeAttributes(s, dark);
-        invoke("apply_backdrop_all", { material: s.backdrop, dark }).catch(() => {});
+        invoke<{ effectiveBackdrop?: string; isWin11?: boolean }>("apply_backdrop_all", {
+          material: s.backdrop,
+          dark,
+          themeMode: s.themeMode,
+          accent: s.accent,
+          hubIcon: s.hubIcon,
+        })
+          .then((res) => {
+            if (res) {
+              applyThemeAttributes(s, dark, res.effectiveBackdrop, res.isWin11);
+            }
+          })
+          .catch(() => {});
       })
       .catch(() => {});
 
@@ -111,6 +126,28 @@ export const App: React.FC = () => {
       const dark = resolveIsDark(next.themeMode);
       setIsDark(dark);
       applyThemeAttributes(next, dark);
+    });
+
+    const unlistenAppearance = listen<{
+      effectiveBackdrop?: string;
+      themeMode?: AppSettings["themeMode"];
+      accent?: AppSettings["accent"];
+      hubIcon?: AppSettings["hubIcon"];
+      isWin11?: boolean;
+    }>("appearance-preview", (e) => {
+      const p = e.payload;
+      setSettings((cur) => {
+        const next: AppSettings = {
+          ...cur,
+          themeMode: p.themeMode ?? cur.themeMode,
+          accent: p.accent ?? cur.accent,
+          hubIcon: p.hubIcon ?? cur.hubIcon,
+        };
+        const dark = resolveIsDark(next.themeMode);
+        setIsDark(dark);
+        applyThemeAttributes(next, dark, p.effectiveBackdrop, p.isWin11);
+        return next;
+      });
     });
 
     const unlistenLayout = listen<{
@@ -140,6 +177,7 @@ export const App: React.FC = () => {
 
     return () => {
       unlisten.then((f) => f());
+      unlistenAppearance.then((f) => f());
       unlistenLayout.then((f) => f());
       media.removeEventListener("change", onMediaChange);
     };

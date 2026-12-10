@@ -1,34 +1,96 @@
 use tauri::WebviewWindow;
 
+/// Returns the Windows OS build number (e.g. 19045 for Win10, 20348 for Server 2022, 22631+ for Win11).
+pub fn windows_build_number() -> u32 {
+    #[cfg(target_os = "windows")]
+    {
+        use windows_sys::Win32::System::Registry::{
+            RegGetValueW, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ,
+        };
+        let subkey: Vec<u16> = "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\0"
+            .encode_utf16()
+            .collect();
+        let value_name: Vec<u16> = "CurrentBuildNumber\0".encode_utf16().collect();
+        let mut buf = [0u16; 32];
+        let mut buf_bytes = (buf.len() * 2) as u32;
+        let status = unsafe {
+            RegGetValueW(
+                HKEY_LOCAL_MACHINE,
+                subkey.as_ptr(),
+                value_name.as_ptr(),
+                RRF_RT_REG_SZ,
+                std::ptr::null_mut(),
+                buf.as_mut_ptr() as *mut _,
+                &mut buf_bytes,
+            )
+        };
+        if status == 0 {
+            let len = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+            if let Ok(s) = String::from_utf16(&buf[..len]) {
+                if let Ok(n) = s.trim().parse::<u32>() {
+                    return n;
+                }
+            }
+        }
+        0
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        0
+    }
+}
+
+/// True on Windows 11 (build >= 22000); false on Windows 10 / Windows Server 2019 & 2022.
+pub fn is_windows_11() -> bool {
+    windows_build_number() >= 22000
+}
+
 /// Applies authentic Windows 11 DWM Mica / Mica Alt (Tabbed) / Acrylic / Solid backdrop
-/// plus native Win11 rounded window corners and fluent glass aesthetics.
-pub fn apply_window_backdrop(window: &WebviewWindow, material: &str, dark: bool) {
+/// plus native Win11 rounded window corners. On Windows 10 / Windows Server (build < 22000),
+/// disables tao's undecorated shadow frame insets (preventing the 7px double gray border bug)
+/// and falls back Mica/Tabbed cleanly to opaque Solid.
+///
+/// Returns the effective backdrop actually applied ("mica" | "tabbed" | "acrylic" | "solid").
+pub fn apply_window_backdrop(window: &WebviewWindow, material: &str, dark: bool) -> String {
     #[cfg(target_os = "windows")]
     {
         use window_vibrancy::{
-            apply_acrylic, apply_mica, apply_tabbed, clear_acrylic, clear_mica, clear_tabbed,
+            apply_acrylic, apply_mica, apply_tabbed, clear_acrylic, clear_blur, clear_mica,
+            clear_tabbed,
         };
         use windows_sys::Win32::Graphics::Dwm::{
             DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE,
             DWMWCP_ROUND,
         };
 
+        let win11 = is_windows_11();
+
         // Clear any existing vibrancy material first to prevent DWM artifacts on live switch
         let _ = clear_mica(window);
         let _ = clear_tabbed(window);
         let _ = clear_acrylic(window);
+        let _ = clear_blur(window);
+
+        if !win11 {
+            // On Win10 & Windows Server 2022 (build < 22000), tao's undecorated shadow shrinks
+            // WM_NCCALCSIZE client_rect by 7px insets, producing a visible gray double-border.
+            // Disabling undecorated shadow restores edge-to-edge 0px insets cleanly.
+            let _ = window.set_shadow(false);
+        }
 
         if let Ok(hwnd) = window.hwnd() {
             let hwnd_raw = hwnd.0;
             unsafe {
-                // Native Win11 rounded corners
-                let corner_pref: u32 = DWMWCP_ROUND as u32;
-                let _ = DwmSetWindowAttribute(
-                    hwnd_raw,
-                    DWMWA_WINDOW_CORNER_PREFERENCE as u32,
-                    &corner_pref as *const u32 as *const _,
-                    std::mem::size_of::<u32>() as u32,
-                );
+                if win11 {
+                    // Native Win11 rounded corners
+                    let corner_pref: u32 = DWMWCP_ROUND as u32;
+                    let _ = DwmSetWindowAttribute(
+                        hwnd_raw,
+                        DWMWA_WINDOW_CORNER_PREFERENCE as u32,
+                        &corner_pref as *const u32 as *const _,
+                        std::mem::size_of::<u32>() as u32,
+                    );
+                }
                 // Native dark/light titlebar & DWM tint hint
                 let dark_val: i32 = if dark { 1 } else { 0 };
                 let _ = DwmSetWindowAttribute(
@@ -42,19 +104,19 @@ pub fn apply_window_backdrop(window: &WebviewWindow, material: &str, dark: bool)
 
         match material {
             "mica" => {
-                if apply_mica(window, Some(dark)).is_err() {
-                    // Fallback to acrylic on older Windows 10/11 builds
-                    let tint = if dark {
-                        (24, 26, 30, 185)
-                    } else {
-                        (248, 249, 252, 180)
-                    };
-                    let _ = apply_acrylic(window, Some(tint));
+                if win11 && apply_mica(window, Some(dark)).is_ok() {
+                    "mica".to_string()
+                } else {
+                    "solid".to_string()
                 }
             }
             "tabbed" => {
-                if apply_tabbed(window, Some(dark)).is_err() {
-                    let _ = apply_mica(window, Some(dark));
+                if win11 && apply_tabbed(window, Some(dark)).is_ok() {
+                    "tabbed".to_string()
+                } else if win11 && apply_mica(window, Some(dark)).is_ok() {
+                    "mica".to_string()
+                } else {
+                    "solid".to_string()
                 }
             }
             "acrylic" => {
@@ -63,10 +125,15 @@ pub fn apply_window_backdrop(window: &WebviewWindow, material: &str, dark: bool)
                 } else {
                     (250, 250, 252, 155)
                 };
-                let _ = apply_acrylic(window, Some(tint));
+                if apply_acrylic(window, Some(tint)).is_ok() {
+                    "acrylic".to_string()
+                } else {
+                    "solid".to_string()
+                }
             }
             _ => {
-                // "solid" — keep cleared so CSS solid background renders cleanly
+                // "solid" — keep cleared so opaque CSS solid background renders cleanly
+                "solid".to_string()
             }
         }
     }
@@ -74,6 +141,7 @@ pub fn apply_window_backdrop(window: &WebviewWindow, material: &str, dark: bool)
     #[cfg(not(target_os = "windows"))]
     {
         let _ = (window, material, dark);
+        "solid".to_string()
     }
 }
 

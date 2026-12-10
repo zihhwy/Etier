@@ -943,7 +943,7 @@ dependencies = [
 
 [[package]]
 name = "etier"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "chrono",
  "dirs 5.0.1",

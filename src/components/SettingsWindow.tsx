@@ -283,9 +283,13 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
         : next.themeMode === "light"
         ? false
         : window.matchMedia("(prefers-color-scheme: dark)").matches;
-    await invoke("apply_backdrop_all", { material: next.backdrop, dark: effectiveDark }).catch(
-      () => {}
-    );
+    await invoke("apply_backdrop_all", {
+      material: next.backdrop,
+      dark: effectiveDark,
+      themeMode: next.themeMode,
+      accent: next.accent,
+      hubIcon: next.hubIcon,
+    }).catch(() => {});
     if (patch.windowSizeMode !== undefined || patch.windowLockPosition !== undefined) {
       await invoke("apply_main_window_mode", {
         sizeMode: next.windowSizeMode || "fixed",
@@ -1144,7 +1148,7 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
               <div className="space-y-0.5">
                 <div className="text-[15px] font-bold">Etier</div>
                 <div className="text-[12px]" style={{ color: "var(--nd-text2)" }}>
-                  GUI 外壳版本：v1.0.3
+                  GUI 外壳版本：v1.0.4
                 </div>
                 <div className="text-[12px]" style={{ color: "var(--nd-accent)" }}>
                   EasyTier 核心版本：{coreOverview?.activeVersion || "未安装"}（完全独立托管，支持单独热更新）

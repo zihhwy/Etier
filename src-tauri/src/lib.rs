@@ -19,7 +19,7 @@ pub fn run_uninstall_service() -> Result<(), String> {
 
 use backdrop::{
     apply_main_window_layout, apply_window_backdrop, dock_window_bottom_right,
-    is_process_elevated, relaunch_as_admin, set_windows_autostart,
+    is_process_elevated, is_windows_11, relaunch_as_admin, set_windows_autostart,
 };
 use core_manager::{
     delete_installed_core, download_and_install_core, fetch_remote_releases, import_local_core,
@@ -97,9 +97,10 @@ fn save_settings(
     *state.settings.lock().unwrap() = settings.clone();
 
     // Apply Win11 backdrop to all open windows live
+    let mut effective_backdrop = settings.backdrop.clone();
     for label in ["main", "settings"] {
         if let Some(win) = app.get_webview_window(label) {
-            apply_window_backdrop(&win, &settings.backdrop, is_dark);
+            effective_backdrop = apply_window_backdrop(&win, &settings.backdrop, is_dark);
         }
     }
     if let Some(main_win) = app.get_webview_window("main") {
@@ -110,16 +111,43 @@ fn save_settings(
         );
     }
     let _ = app.emit("settings-updated", settings.clone());
+    let _ = app.emit(
+        "appearance-preview",
+        serde_json::json!({
+            "effectiveBackdrop": effective_backdrop,
+            "themeMode": settings.theme_mode,
+            "accent": settings.accent,
+            "hubIcon": settings.hub_icon,
+            "isWin11": is_windows_11(),
+        }),
+    );
     Ok(settings)
 }
 
 #[tauri::command]
-fn apply_backdrop_all(app: AppHandle, material: String, dark: bool) {
+fn apply_backdrop_all(
+    app: AppHandle,
+    material: String,
+    dark: bool,
+    theme_mode: Option<String>,
+    accent: Option<String>,
+    hub_icon: Option<String>,
+) -> serde_json::Value {
+    let mut effective = material.clone();
     for label in ["main", "settings"] {
         if let Some(win) = app.get_webview_window(label) {
-            apply_window_backdrop(&win, &material, dark);
+            effective = apply_window_backdrop(&win, &material, dark);
         }
     }
+    let payload = serde_json::json!({
+        "effectiveBackdrop": effective,
+        "themeMode": theme_mode,
+        "accent": accent,
+        "hubIcon": hub_icon,
+        "isWin11": is_windows_11(),
+    });
+    let _ = app.emit("appearance-preview", payload.clone());
+    payload
 }
 
 #[tauri::command]
@@ -182,12 +210,12 @@ async fn open_settings_window(
         .min_inner_size(520.0, 560.0)
         .decorations(false)
         .transparent(true)
-        .shadow(true)
+        .shadow(is_windows_11())
         .center()
         .build()
         .map_err(|e| e.to_string())?;
 
-    apply_window_backdrop(&win, &settings.backdrop, dark);
+    let _ = apply_window_backdrop(&win, &settings.backdrop, dark);
     Ok(())
 }
 
@@ -462,7 +490,7 @@ pub fn run() {
         .setup(move |app| {
             // Apply Win11 Mica/Acrylic, fixed 9:16 ratio & bottom-right dock before showing main window
             if let Some(win) = app.get_webview_window("main") {
-                apply_window_backdrop(&win, &initial_backdrop, initial_theme_dark);
+                let _ = apply_window_backdrop(&win, &initial_backdrop, initial_theme_dark);
                 apply_main_window_layout(&win, &initial_size_mode, initial_lock_position);
                 if !start_minimized {
                     let _ = win.show();

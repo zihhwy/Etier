@@ -48,14 +48,25 @@ html.dark {
 }
 
 /* Backdrop mode overrides: transparent lets native Win11 DWM Mica / Tabbed / Acrylic shine through */
+html[data-backdrop="mica"],
 html[data-backdrop="mica"] body,
+html[data-backdrop="tabbed"],
 html[data-backdrop="tabbed"] body,
+html[data-backdrop="acrylic"],
 html[data-backdrop="acrylic"] body {
   background: transparent;
 }
 
-html[data-backdrop="solid"] body {
+html[data-backdrop="solid"],
+html[data-backdrop="solid"] body,
+html[data-backdrop="solid"] #root {
   background: var(--nd-solid-bg);
+}
+
+/* On Windows 10 / Windows Server (build < 22000), render a clean 1px outer border without thick DWM shadow insets */
+html[data-win-legacy="true"] #root {
+  border: 1px solid var(--nd-border-strong);
+  box-sizing: border-box;
 }
 
 /* Accent color presets */
