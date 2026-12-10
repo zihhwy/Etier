@@ -18,6 +18,7 @@ import {
   Radio,
 } from "lucide-react";
 import { BrandIcon } from "./BrandIcon";
+import { formatNatType } from "../utils/natFormat";
 import {
   AppSettings,
   CoreOverview,
@@ -501,8 +502,8 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
           <div className="my-2.5 h-px" style={{ background: "var(--nd-border)" }} />
 
           <div className="flex items-center justify-between text-[11px]">
-            <span style={{ color: "var(--nd-text3)" }}>
-              NAT: {runner.localNat || "未检测"}
+            <span style={{ color: "var(--nd-text3)" }} title={runner.localNat || "未检测"}>
+              NAT: {runner.localNat ? formatNatType(runner.localNat).short : "未检测"}
             </span>
             <button
               onClick={() => handleOpenSettings("logs")}
@@ -783,7 +784,9 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
                           <span>↑ {peer.txBytes || "0 B"}</span>
                         </div>
                         <div className="flex justify-between">
-                          <span>NAT: {peer.natType || "-"}</span>
+                          <span title={peer.natType || "-"}>
+                            NAT: {peer.natType && peer.natType !== "-" ? formatNatType(peer.natType).short : "-"}
+                          </span>
                           <span>{peer.version ? `v${peer.version.split("-")[0]}` : ""}</span>
                         </div>
                       </div>

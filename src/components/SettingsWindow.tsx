@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { BrandIcon } from "./BrandIcon";
 import { NetworkSettingsTab } from "./NetworkSettingsTab";
+import { formatStunDiagnosticOutput } from "../utils/natFormat";
 import {
   AppSettings,
   CoreDownloadProgress,
@@ -262,7 +263,11 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
     setDiagOutput("查询中...");
     try {
       const out = await invoke<string>("run_cli_diagnostic", { subcommand: cmd });
-      setDiagOutput(out || "(无输出)");
+      if (cmd === "stun" && out) {
+        setDiagOutput(formatStunDiagnosticOutput(out));
+      } else {
+        setDiagOutput(out || "(无输出)");
+      }
     } catch (e) {
       setDiagOutput(`执行失败: ${e}`);
     }
