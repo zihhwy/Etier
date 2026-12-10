@@ -180,3 +180,77 @@ pub fn set_windows_autostart(enabled: bool) -> Result<(), String> {
         Ok(())
     }
 }
+
+/// Applies the main window's aspect ratio / resizability ("fixed" = 9:16 portrait, "free" = resizable)
+/// and optional bottom-right docking right above the Windows taskbar (like a native Win11 tray flyout).
+pub fn apply_main_window_layout(window: &WebviewWindow, size_mode: &str, lock_position: bool) {
+    let scale = window.scale_factor().unwrap_or(1.0).max(0.5);
+    let is_fixed = size_mode != "free";
+
+    // Obtain primary monitor work area (excludes taskbar) in physical pixels
+    #[cfg(target_os = "windows")]
+    let work_area: Option<(i32, i32, i32, i32)> = {
+        use windows_sys::Win32::Foundation::RECT;
+        use windows_sys::Win32::UI::WindowsAndMessaging::{SystemParametersInfoW, SPI_GETWORKAREA};
+        unsafe {
+            let mut rc = RECT {
+                left: 0,
+                top: 0,
+                right: 0,
+                bottom: 0,
+            };
+            if SystemParametersInfoW(SPI_GETWORKAREA, 0, &mut rc as *mut RECT as *mut _, 0) != 0 {
+                Some((rc.left, rc.top, rc.right, rc.bottom))
+            } else {
+                None
+            }
+        }
+    };
+    #[cfg(not(target_os = "windows"))]
+    let work_area: Option<(i32, i32, i32, i32)> = None;
+
+    let margin_phys = (12.0 * scale).round();
+
+    // Determine target physical size when in fixed 9:16 mode
+    let fixed_size_phys: Option<(u32, u32)> = if is_fixed {
+        // Default portrait 9:16 flyout: 378 x 672 logical px, clamped cleanly into screen work area
+        let mut target_h = (672.0 * scale).round();
+        if let Some((_, top, _, bottom)) = work_area {
+            let work_h = (bottom - top) as f64;
+            let max_h = (work_h - margin_phys * 2.0).max(480.0 * scale);
+            if target_h > max_h {
+                target_h = max_h.floor();
+            }
+        }
+        let target_w = (target_h * 9.0 / 16.0).round();
+        Some((target_w as u32, target_h as u32))
+    } else {
+        None
+    };
+
+    if let Some((w, h)) = fixed_size_phys {
+        let _ = window.set_resizable(true);
+        let _ = window.set_size(tauri::Size::Physical(tauri::PhysicalSize::new(w, h)));
+        let _ = window.set_resizable(false);
+    } else {
+        let _ = window.set_resizable(true);
+    }
+
+    if lock_position {
+        if let Some((left, top, right, bottom)) = work_area {
+            let (win_w, win_h) = if let Some((w, h)) = fixed_size_phys {
+                (w as i32, h as i32)
+            } else if let Ok(sz) = window.outer_size() {
+                (sz.width as i32, sz.height as i32)
+            } else {
+                ((378.0 * scale) as i32, (672.0 * scale) as i32)
+            };
+            let m = margin_phys as i32;
+            let x = (right - win_w - m).max(left + m);
+            let y = (bottom - win_h - m).max(top + m);
+            let _ = window.set_position(tauri::Position::Physical(tauri::PhysicalPosition::new(
+                x, y,
+            )));
+        }
+    }
+}

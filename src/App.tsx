@@ -11,6 +11,8 @@ const FALLBACK_SETTINGS: AppSettings = {
   backdrop: "mica",
   accent: "cyan",
   hubIcon: "auto",
+  windowSizeMode: "fixed",
+  windowLockPosition: true,
   autoStart: false,
   autoConnect: false,
   closeToTray: true,
@@ -111,6 +113,17 @@ export const App: React.FC = () => {
       applyThemeAttributes(next, dark);
     });
 
+    const unlistenLayout = listen<{
+      windowSizeMode: AppSettings["windowSizeMode"];
+      windowLockPosition: boolean;
+    }>("window-layout-updated", (e) => {
+      setSettings((cur) => ({
+        ...cur,
+        windowSizeMode: e.payload.windowSizeMode,
+        windowLockPosition: e.payload.windowLockPosition,
+      }));
+    });
+
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const onMediaChange = () => {
       setSettings((cur) => {
@@ -127,6 +140,7 @@ export const App: React.FC = () => {
 
     return () => {
       unlisten.then((f) => f());
+      unlistenLayout.then((f) => f());
       media.removeEventListener("change", onMediaChange);
     };
   }, [windowKind]);

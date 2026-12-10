@@ -18,7 +18,8 @@ pub fn run_uninstall_service() -> Result<(), String> {
 }
 
 use backdrop::{
-    apply_window_backdrop, is_process_elevated, relaunch_as_admin, set_windows_autostart,
+    apply_main_window_layout, apply_window_backdrop, is_process_elevated, relaunch_as_admin,
+    set_windows_autostart,
 };
 use core_manager::{
     delete_installed_core, download_and_install_core, fetch_remote_releases, import_local_core,
@@ -101,6 +102,13 @@ fn save_settings(
             apply_window_backdrop(&win, &settings.backdrop, is_dark);
         }
     }
+    if let Some(main_win) = app.get_webview_window("main") {
+        apply_main_window_layout(
+            &main_win,
+            &settings.window_size_mode,
+            settings.window_lock_position,
+        );
+    }
     let _ = app.emit("settings-updated", settings.clone());
     Ok(settings)
 }
@@ -112,6 +120,31 @@ fn apply_backdrop_all(app: AppHandle, material: String, dark: bool) {
             apply_window_backdrop(&win, &material, dark);
         }
     }
+}
+
+#[tauri::command]
+fn apply_main_window_mode(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    size_mode: String,
+    lock_position: bool,
+) {
+    {
+        let mut s = state.settings.lock().unwrap();
+        s.window_size_mode = size_mode.clone();
+        s.window_lock_position = lock_position;
+        let _ = persist_settings(&s);
+    }
+    if let Some(main_win) = app.get_webview_window("main") {
+        apply_main_window_layout(&main_win, &size_mode, lock_position);
+    }
+    let _ = app.emit(
+        "window-layout-updated",
+        serde_json::json!({
+            "windowSizeMode": size_mode,
+            "windowLockPosition": lock_position
+        }),
+    );
 }
 
 #[tauri::command]
@@ -412,6 +445,9 @@ pub fn run() {
     let initial_settings = load_settings_from_disk();
     let initial_backdrop = initial_settings.backdrop.clone();
     let initial_theme_dark = initial_settings.theme_mode == "dark";
+    let initial_size_mode = initial_settings.window_size_mode.clone();
+    let initial_lock_position = initial_settings.window_lock_position;
+    let start_minimized = std::env::args().any(|a| a == "--minimized");
     let runner = Arc::new(EtRunner::new());
     let runner_for_exit = Arc::clone(&runner);
 
@@ -424,9 +460,14 @@ pub fn run() {
             pending_settings_tab: Mutex::new("network".to_string()),
         })
         .setup(move |app| {
-            // Apply Win11 Mica/Acrylic to main window immediately
+            // Apply Win11 Mica/Acrylic, fixed 9:16 ratio & bottom-right dock before showing main window
             if let Some(win) = app.get_webview_window("main") {
                 apply_window_backdrop(&win, &initial_backdrop, initial_theme_dark);
+                apply_main_window_layout(&win, &initial_size_mode, initial_lock_position);
+                if !start_minimized {
+                    let _ = win.show();
+                    let _ = win.set_focus();
+                }
                 let app_handle = app.handle().clone();
                 win.on_window_event(move |event| {
                     if let tauri::WindowEvent::CloseRequested { api, .. } = event {
@@ -446,36 +487,31 @@ pub fn run() {
                 });
             }
 
-            // Build native System Tray menu
-            let show_item = MenuItem::with_id(app, "show", "打开 Etier", true, None::<&str>)?;
-            let settings_item = MenuItem::with_id(app, "settings", "设置与核心管理...", true, None::<&str>)?;
+            // Build native System Tray: Left-click opens main window; Right-click shows minimal menu (Open / Quit)
+            let show_item = MenuItem::with_id(app, "show", "打开主窗口", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&show_item, &settings_item, &quit_item])?;
+            let menu = Menu::with_items(app, &[&show_item, &quit_item])?;
 
             let tray_icon = app.default_window_icon().cloned();
             let mut tray_builder = TrayIconBuilder::new()
                 .menu(&menu)
+                .show_menu_on_left_click(false)
                 .tooltip("Etier")
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "show" => {
                         if let Some(w) = app.get_webview_window("main") {
+                            let (mode, lock) = {
+                                let st = app.state::<AppState>();
+                                let s = st.settings.lock().unwrap();
+                                (s.window_size_mode.clone(), s.window_lock_position)
+                            };
+                            if lock {
+                                apply_main_window_layout(&w, &mode, true);
+                            }
                             let _ = w.show();
                             let _ = w.unminimize();
                             let _ = w.set_focus();
                         }
-                    }
-                    "settings" => {
-                        let handle = app.clone();
-                        tauri::async_runtime::spawn(async move {
-                            let st = handle.state::<AppState>();
-                            let _ = open_settings_window(
-                                handle.clone(),
-                                st,
-                                Some("network".to_string()),
-                                None,
-                            )
-                            .await;
-                        });
                     }
                     "quit" => {
                         let handle = app.clone();
@@ -496,6 +532,14 @@ pub fn run() {
                     {
                         let app = tray.app_handle();
                         if let Some(w) = app.get_webview_window("main") {
+                            let (mode, lock) = {
+                                let st = app.state::<AppState>();
+                                let s = st.settings.lock().unwrap();
+                                (s.window_size_mode.clone(), s.window_lock_position)
+                            };
+                            if lock {
+                                apply_main_window_layout(&w, &mode, true);
+                            }
                             let _ = w.show();
                             let _ = w.unminimize();
                             let _ = w.set_focus();
@@ -514,6 +558,7 @@ pub fn run() {
             get_settings,
             save_settings,
             apply_backdrop_all,
+            apply_main_window_mode,
             get_pending_settings_tab,
             open_settings_window,
             get_core_overview,

@@ -109,6 +109,8 @@ export interface AppSettings {
   backdrop: "mica" | "tabbed" | "acrylic" | "solid";
   accent: "cyan" | "blue" | "indigo" | "teal" | "rose";
   hubIcon: "auto" | "desktop" | "laptop";
+  windowSizeMode: "fixed" | "free";
+  windowLockPosition: boolean;
   autoStart: boolean;
   autoConnect: boolean;
   closeToTray: boolean;

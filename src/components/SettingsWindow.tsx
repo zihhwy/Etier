@@ -281,6 +281,12 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
     await invoke("apply_backdrop_all", { material: next.backdrop, dark: effectiveDark }).catch(
       () => {}
     );
+    if (patch.windowSizeMode !== undefined || patch.windowLockPosition !== undefined) {
+      await invoke("apply_main_window_mode", {
+        sizeMode: next.windowSizeMode || "fixed",
+        lockPosition: next.windowLockPosition ?? true,
+      }).catch(() => {});
+    }
   };
 
   const installedSet = useMemo(
@@ -815,6 +821,63 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
                   ))}
                 </div>
               </div>
+
+              <div className="h-px" style={{ background: "var(--nd-border)" }} />
+
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-[13px] font-semibold">主窗口比例</div>
+                  <div className="text-[12px]" style={{ color: "var(--nd-text2)" }}>
+                    默认竖屏 9:16 固定大小，可切换为自由缩放（设置窗口始终自由）
+                  </div>
+                </div>
+                <div className="nd-segment-box shrink-0">
+                  {[
+                    { id: "fixed", label: "固定 9:16" },
+                    { id: "free", label: "自由比例" },
+                  ].map((m) => (
+                    <button
+                      key={m.id}
+                      data-active={(draft.windowSizeMode || "fixed") === m.id}
+                      onClick={() =>
+                        livePreviewAppearance({
+                          windowSizeMode: m.id as AppSettings["windowSizeMode"],
+                        })
+                      }
+                      className="nd-segment"
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="h-px" style={{ background: "var(--nd-border)" }} />
+
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-[13px] font-semibold">主窗口位置</div>
+                  <div className="text-[12px]" style={{ color: "var(--nd-text2)" }}>
+                    默认固定停靠在屏幕右下角任务栏上方，解锁后可自由拖动
+                  </div>
+                </div>
+                <div className="nd-segment-box shrink-0">
+                  <button
+                    data-active={draft.windowLockPosition !== false}
+                    onClick={() => livePreviewAppearance({ windowLockPosition: true })}
+                    className="nd-segment"
+                  >
+                    固定右下角
+                  </button>
+                  <button
+                    data-active={draft.windowLockPosition === false}
+                    onClick={() => livePreviewAppearance({ windowLockPosition: false })}
+                    className="nd-segment"
+                  >
+                    解锁位置
+                  </button>
+                </div>
+              </div>
             </div>
 
             {/* Behavior Card */}
@@ -1076,7 +1139,7 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
               <div className="space-y-0.5">
                 <div className="text-[15px] font-bold">Etier</div>
                 <div className="text-[12px]" style={{ color: "var(--nd-text2)" }}>
-                  GUI 外壳版本：v1.0.1（Rust + Tauri 2 + React，轻量原生透明）
+                  GUI 外壳版本：v1.0.2
                 </div>
                 <div className="text-[12px]" style={{ color: "var(--nd-accent)" }}>
                   EasyTier 核心版本：{coreOverview?.activeVersion || "未安装"}（完全独立托管，支持单独热更新）
@@ -1089,7 +1152,7 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
                 <strong>架构特点：</strong>GUI 客户端仅负责雷达可视化、Windows 11 DWM Mica/Acrylic 透明外观、配置生成与生命周期托管；<code>easytier-core.exe</code> 与 <code>easytier-cli.exe</code> 独立存放在外部用户目录（或同级便携目录），支持在线检查 GitHub Releases 单独热更新、多版本共存一键回滚与离线导入。
               </p>
               <p className="m-0">
-                采用 Windows 11 Fluent 雷达交互设计；组网核心由开源项目 <strong>EasyTier</strong> 驱动。
+                组网核心由开源项目 <strong>EasyTier</strong> 驱动。
               </p>
             </div>
           </div>

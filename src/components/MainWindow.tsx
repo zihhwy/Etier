@@ -7,9 +7,7 @@ import {
   Copy,
   Globe,
   Laptop,
-  List,
   Monitor,
-  Radar,
   RefreshCw,
   Server,
   Settings,
@@ -48,11 +46,71 @@ function guessDeviceKind(hostname: string): "phone" | "laptop" | "server" | "des
   return "desktop";
 }
 
+/**
+ * Pixel-aligned 16x16 Radar glyph (1:1 CSS px) designed for crisp rendering on 100% DPI / 1080p displays.
+ */
+function RadarTabIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className="shrink-0"
+      aria-hidden="true"
+    >
+      <circle cx="8" cy="8" r="6" stroke="currentColor" strokeWidth="1.6" />
+      <path
+        d="M8 4.8A3.2 3.2 0 0 1 11.2 8"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        opacity="0.7"
+      />
+      <line
+        x1="8"
+        y1="8"
+        x2="12"
+        y2="4"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+      <circle cx="8" cy="8" r="1.6" fill="currentColor" />
+    </svg>
+  );
+}
+
+/**
+ * Pixel-aligned 16x16 List glyph (integer pixel rows) designed for crisp rendering on 100% DPI / 1080p displays.
+ */
+function ListTabIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className="shrink-0"
+      aria-hidden="true"
+    >
+      <rect x="2" y="3" width="2" height="2" rx="0.6" fill="currentColor" />
+      <rect x="5" y="3" width="9" height="2" rx="1" fill="currentColor" />
+      <rect x="2" y="7" width="2" height="2" rx="0.6" fill="currentColor" />
+      <rect x="5" y="7" width="9" height="2" rx="1" fill="currentColor" />
+      <rect x="2" y="11" width="2" height="2" rx="0.6" fill="currentColor" />
+      <rect x="5" y="11" width="9" height="2" rx="1" fill="currentColor" />
+    </svg>
+  );
+}
+
 function DeviceGlyph({ kind, size = 20 }: { kind: string; size?: number }) {
-  if (kind === "phone") return <Smartphone size={size} strokeWidth={1.8} />;
-  if (kind === "laptop") return <Laptop size={size} strokeWidth={1.8} />;
-  if (kind === "server") return <Server size={size} strokeWidth={1.8} />;
-  return <Monitor size={size} strokeWidth={1.8} />;
+  if (kind === "phone") return <Smartphone size={size} strokeWidth={1.75} />;
+  if (kind === "laptop") return <Laptop size={size} strokeWidth={1.75} />;
+  if (kind === "server") return <Server size={size} strokeWidth={1.75} />;
+  return <Monitor size={size} strokeWidth={1.75} />;
 }
 
 function isNewerVersion(remoteTag: string, currentTag: string): boolean {
@@ -307,6 +365,7 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
 
   const hubKind =
     settings.hubIcon === "laptop" ? "laptop" : settings.hubIcon === "desktop" ? "desktop" : "desktop";
+  const dragProps = settings.windowLockPosition === false ? { "data-tauri-drag-region": true } : {};
 
   return (
     <div
@@ -316,15 +375,15 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
         if (selectedPeerId) setSelectedPeerId(null);
       }}
     >
-      {/* 1. TITLE BAR (40px, draggable) */}
+      {/* 1. TITLE BAR (40px, draggable only when window position is unlocked) */}
       <header
-        data-tauri-drag-region
+        {...dragProps}
         className="h-[40px] px-3 flex items-center justify-between shrink-0"
         style={{ borderBottom: "1px solid var(--nd-border)" }}
       >
-        <div data-tauri-drag-region className="flex items-center gap-2 min-w-0">
+        <div {...dragProps} className="flex items-center gap-1.5 min-w-0">
           <BrandIcon size={20} className="shrink-0" />
-          <span data-tauri-drag-region className="text-[13px] font-semibold tracking-tight shrink-0">
+          <span {...dragProps} className="text-[13px] font-semibold tracking-tight shrink-0">
             Etier
           </span>
 
@@ -334,7 +393,7 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
               e.stopPropagation();
               setStatusPopupOpen((v) => !v);
             }}
-            className="flex items-center gap-1.5 rounded-full px-2.5 py-[3px] text-[12px] cursor-pointer transition hover:brightness-105 min-w-0"
+            className="flex items-center gap-1.5 rounded-full px-2 py-[3px] text-[12px] cursor-pointer transition hover:brightness-105 min-w-0"
             style={{
               background: "var(--nd-card)",
               border: "1px solid var(--nd-border)",
@@ -345,7 +404,7 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
               className="w-[7px] h-[7px] rounded-full shrink-0"
               style={{ background: statusDotColor }}
             />
-            <span className="truncate max-w-[138px]">{statusText}</span>
+            <span className="truncate max-w-[116px]">{statusText}</span>
             <ChevronDown size={11} style={{ color: "var(--nd-text3)" }} className="shrink-0" />
           </button>
         </div>
@@ -355,11 +414,11 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
           <button
             onClick={() => handleOpenSettings("network")}
             title="当前网络配置"
-            className="h-7 px-2 rounded-md flex items-center gap-1 text-[12px] cursor-pointer bg-transparent border-none transition"
+            className="h-7 px-1.5 rounded-md flex items-center gap-1 text-[12px] cursor-pointer bg-transparent border-none transition"
             style={{ color: "var(--nd-text2)" }}
           >
             <Globe size={13} />
-            <span className="max-w-[66px] truncate">
+            <span className="max-w-[54px] truncate">
               {activeProfile?.networkName || "未配置"}
             </span>
           </button>
@@ -567,7 +626,7 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
               data-active={view === "radar"}
               className="nd-segment"
             >
-              <Radar size={13} />
+              <RadarTabIcon size={16} />
               雷达
             </button>
             <button
@@ -575,7 +634,7 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
               data-active={view === "list"}
               className="nd-segment"
             >
-              <List size={13} />
+              <ListTabIcon size={16} />
               列表
             </button>
           </div>
@@ -593,36 +652,39 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
             {/* Concentric Radar Rings */}
             <svg
               className="absolute inset-0 w-full h-full pointer-events-none"
-              viewBox="0 0 386 440"
+              viewBox="0 0 346 500"
               preserveAspectRatio="xMidYMid meet"
             >
               <circle
-                cx="193"
-                cy="220"
-                r="66"
+                cx="173"
+                cy="250"
+                r="62"
                 fill="none"
                 stroke="currentColor"
-                strokeOpacity="0.09"
+                strokeOpacity="0.1"
                 strokeWidth="1"
+                vectorEffect="non-scaling-stroke"
               />
               <circle
-                cx="193"
-                cy="220"
-                r="124"
+                cx="173"
+                cy="250"
+                r="116"
                 fill="none"
                 stroke="currentColor"
-                strokeOpacity="0.075"
+                strokeOpacity="0.08"
                 strokeWidth="1"
+                vectorEffect="non-scaling-stroke"
               />
               <circle
-                cx="193"
-                cy="220"
-                r="176"
+                cx="173"
+                cy="250"
+                r="166"
                 fill="none"
                 stroke="currentColor"
-                strokeOpacity="0.055"
+                strokeOpacity="0.06"
                 strokeWidth="1"
                 strokeDasharray="4 4"
+                vectorEffect="non-scaling-stroke"
               />
             </svg>
 
@@ -1003,9 +1065,9 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
         )}
       </main>
 
-      {/* 4. COMPACT FOOTER (42px) */}
+      {/* 4. COMPACT FOOTER (40px) */}
       <footer
-        className="h-[42px] px-4 flex items-center justify-between shrink-0 text-[12px]"
+        className="h-[40px] px-4 flex items-center justify-between shrink-0 text-[12px]"
         style={{ borderTop: "1px solid var(--nd-border)" }}
       >
         <div className="flex items-center gap-1.5 min-w-0" style={{ color: "var(--nd-text2)" }}>
@@ -1020,23 +1082,6 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
             </strong>
             {coreOverview?.portableMode ? " (便携)" : " (独立)"}
           </span>
-        </div>
-
-        <div className="flex items-center gap-3 shrink-0">
-          <button
-            onClick={() => handleOpenSettings("core")}
-            className="bg-transparent border-none cursor-pointer hover:underline p-0"
-            style={{ color: "var(--nd-accent)" }}
-          >
-            核心管理...
-          </button>
-          <button
-            onClick={() => handleOpenSettings("network")}
-            className="bg-transparent border-none cursor-pointer hover:underline p-0"
-            style={{ color: "var(--nd-accent)" }}
-          >
-            网络设置
-          </button>
         </div>
       </footer>
     </div>

@@ -297,6 +297,10 @@ pub struct AppSettings {
     pub accent: String, // "cyan" | "blue" | "indigo" | "teal" | "rose"
     #[serde(default = "default_hub_icon")]
     pub hub_icon: String, // "auto" | "desktop" | "laptop"
+    #[serde(default = "default_window_size_mode")]
+    pub window_size_mode: String, // "fixed" (9:16) | "free"
+    #[serde(default = "default_true")]
+    pub window_lock_position: bool, // true = dock bottom-right, false = free drag
     #[serde(default)]
     pub auto_start: bool,
     #[serde(default)]
@@ -321,6 +325,7 @@ fn default_theme_mode() -> String { "system".to_string() }
 fn default_backdrop() -> String { "mica".to_string() }
 fn default_accent() -> String { "cyan".to_string() }
 fn default_hub_icon() -> String { "auto".to_string() }
+fn default_window_size_mode() -> String { "fixed".to_string() }
 fn default_channel() -> String { "stable".to_string() }
 
 impl Default for AppSettings {
@@ -332,6 +337,8 @@ impl Default for AppSettings {
             backdrop: "mica".to_string(),
             accent: "cyan".to_string(),
             hub_icon: "auto".to_string(),
+            window_size_mode: "fixed".to_string(),
+            window_lock_position: true,
             auto_start: false,
             auto_connect: false,
             close_to_tray: true,
