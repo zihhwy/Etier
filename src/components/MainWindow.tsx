@@ -585,20 +585,30 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
       {/* ERROR TOAST IF ANY */}
       {(toastError || runner.lastError) && (
         <div
-          className="flex items-center justify-between px-4 py-1.5 shrink-0 gap-2 text-[11.5px]"
+          className="flex items-center justify-between px-3.5 py-1.5 shrink-0 gap-2 text-[11.5px]"
           style={{
             background: "var(--nd-error-bg)",
             color: "var(--nd-error)",
             borderBottom: "1px solid var(--nd-border)",
           }}
         >
-          <span className="truncate">{toastError || runner.lastError}</span>
-          <button
-            onClick={() => setToastError("")}
-            className="bg-transparent border-none cursor-pointer text-current"
-          >
-            <X size={12} />
-          </button>
+          <span className="truncate" title={toastError || runner.lastError}>
+            {toastError || runner.lastError}
+          </span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              onClick={() => handleOpenSettings("logs")}
+              className="bg-transparent border-none cursor-pointer text-current underline text-[11px] p-0"
+            >
+              日志
+            </button>
+            <button
+              onClick={() => setToastError("")}
+              className="bg-transparent border-none cursor-pointer text-current p-0 flex items-center"
+            >
+              <X size={12} />
+            </button>
+          </div>
         </div>
       )}
 

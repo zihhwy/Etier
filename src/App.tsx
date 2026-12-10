@@ -6,6 +6,8 @@ import { MainWindow } from "./components/MainWindow";
 import { SettingsWindow } from "./components/SettingsWindow";
 import { AppSettings, createEmptyProfile } from "./types/easytier";
 
+const INITIAL_DEFAULT_PROFILE = createEmptyProfile("默认组网");
+
 const FALLBACK_SETTINGS: AppSettings = {
   themeMode: "system",
   backdrop: "mica",
@@ -20,8 +22,8 @@ const FALLBACK_SETTINGS: AppSettings = {
   coreChannel: "stable",
   customCoreDir: "",
   activeCoreVersion: "",
-  activeProfileId: "default",
-  profiles: [{ ...createEmptyProfile("默认组网"), id: "default" }],
+  activeProfileId: INITIAL_DEFAULT_PROFILE.id,
+  profiles: [INITIAL_DEFAULT_PROFILE],
 };
 
 function resolveIsDark(mode: AppSettings["themeMode"]): boolean {

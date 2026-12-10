@@ -1,6 +1,6 @@
 {
   "name": "etier",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Etier — Fluent Windows 11 GUI for EasyTier with independent core management",
   "private": true,
   "type": "module",

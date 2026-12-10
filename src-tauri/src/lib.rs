@@ -49,21 +49,43 @@ fn settings_file_path() -> PathBuf {
     root.join("settings.json")
 }
 
+/// Ensures every profile has a valid UUID `id` (EasyTier requires `instance_id` to be a valid UUID).
+fn sanitize_profile_ids(settings: &mut AppSettings) -> bool {
+    let mut changed = false;
+    if settings.profiles.is_empty() {
+        let p = NetworkProfile::default();
+        settings.active_profile_id = p.id.clone();
+        settings.profiles.push(p);
+        changed = true;
+    }
+    for p in &mut settings.profiles {
+        if uuid::Uuid::parse_str(p.id.trim()).is_err() {
+            let old_id = p.id.clone();
+            let new_id = uuid::Uuid::new_v4().to_string();
+            p.id = new_id.clone();
+            if settings.active_profile_id == old_id {
+                settings.active_profile_id = new_id;
+            }
+            changed = true;
+        }
+    }
+    if !settings
+        .profiles
+        .iter()
+        .any(|p| p.id == settings.active_profile_id)
+    {
+        settings.active_profile_id = settings.profiles[0].id.clone();
+        changed = true;
+    }
+    changed
+}
+
 fn load_settings_from_disk() -> AppSettings {
     let path = settings_file_path();
     if let Ok(raw) = fs::read_to_string(&path) {
         if let Ok(mut parsed) = serde_json::from_str::<AppSettings>(&raw) {
-            if parsed.profiles.is_empty() {
-                let p = NetworkProfile::default();
-                parsed.active_profile_id = p.id.clone();
-                parsed.profiles.push(p);
-            }
-            if !parsed
-                .profiles
-                .iter()
-                .any(|p| p.id == parsed.active_profile_id)
-            {
-                parsed.active_profile_id = parsed.profiles[0].id.clone();
+            if sanitize_profile_ids(&mut parsed) {
+                let _ = persist_settings(&parsed);
             }
             return parsed;
         }
@@ -89,9 +111,10 @@ fn get_settings(state: State<'_, AppState>) -> AppSettings {
 fn save_settings(
     app: AppHandle,
     state: State<'_, AppState>,
-    settings: AppSettings,
+    mut settings: AppSettings,
     is_dark: bool,
 ) -> Result<AppSettings, String> {
+    sanitize_profile_ids(&mut settings);
     let _ = set_windows_autostart(settings.auto_start);
     persist_settings(&settings)?;
     *state.settings.lock().unwrap() = settings.clone();

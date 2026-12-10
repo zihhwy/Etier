@@ -24,7 +24,10 @@ pub fn profile_to_toml(p: &NetworkProfile) -> String {
         "instance_name = \"{}\"\n",
         escape_toml_str(inst_name)
     ));
-    out.push_str(&format!("instance_id = \"{}\"\n", escape_toml_str(&p.id)));
+    let valid_id = uuid::Uuid::parse_str(p.id.trim())
+        .map(|u| u.to_string())
+        .unwrap_or_else(|_| uuid::Uuid::new_v4().to_string());
+    out.push_str(&format!("instance_id = \"{}\"\n", valid_id));
 
     if !p.hostname.trim().is_empty() {
         out.push_str(&format!(
@@ -694,6 +697,21 @@ mod tests {
         assert!(parsed.enable_kcp_proxy);
         assert_eq!(parsed.port_forwards.len(), 1);
         assert_eq!(parsed.proxy_networks.len(), 1);
+    }
+
+    #[test]
+    fn non_uuid_profile_id_emits_valid_uuid_instance_id() {
+        let mut p = NetworkProfile::default();
+        p.id = "default".to_string();
+        let toml_out = profile_to_toml(&p);
+        let id_line = toml_out
+            .lines()
+            .find(|l| l.starts_with("instance_id = "))
+            .expect("instance_id line missing");
+        let val = id_line
+            .trim_start_matches("instance_id = ")
+            .trim_matches('"');
+        assert!(uuid::Uuid::parse_str(val).is_ok(), "got invalid uuid: {}", val);
     }
 }
 
