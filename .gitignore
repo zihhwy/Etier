@@ -6,6 +6,10 @@ dist/
 dist-portable/
 src-tauri/target/
 src-tauri/gen/
+src-tauri/bundled-core/
+src-tauri/tauri.with-core.conf.json
+easytier-core.zip
+easytier-core-tmp/
 
 # Logs & OS files
 *.log

@@ -247,7 +247,7 @@ export function createEmptyProfile(name = "新组网"): NetworkProfile {
     latencyFirst: false,
     enableKcpProxy: false,
     disableKcpInput: false,
-    enableQuicProxy: false,
+    enableQuicProxy: true,
     disableQuicInput: false,
     disableRelayKcp: false,
     multiThread: true,

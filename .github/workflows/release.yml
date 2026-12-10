@@ -21,22 +21,90 @@ jobs:
         with:
           targets: x86_64-pc-windows-msvc
       - run: npm ci
-      - run: npm run tauri build
-      - name: Verify zero extra DLL dependencies and stage assets
+
+      - name: Build pure GUI installer (without EasyTier core)
+        run: npm run tauri build
+
+      - name: Stage pure installer
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $exe = "src-tauri/target/release/etier.exe"
           New-Item -ItemType Directory -Force -Path release-assets | Out-Null
-          Copy-Item $exe "release-assets/Etier-${{ github.ref_name }}-windows-x64-portable.exe"
-          Get-ChildItem "src-tauri/target/release/bundle/nsis/*.exe" | ForEach-Object {
-            Copy-Item $_.FullName "release-assets/$($_.Name)"
+          $pure = Get-ChildItem "src-tauri/target/release/bundle/nsis/*.exe" | Select-Object -First 1
+          if (-not $pure) { throw "Pure NSIS installer not found" }
+          Copy-Item $pure.FullName "release-assets/$($pure.Name)"
+          Write-Output "PURE_INSTALLER_SIZE=$($pure.Length)" >> $env:GITHUB_ENV
+          Write-Output "PURE_INSTALLER_NAME=$($pure.Name)" >> $env:GITHUB_ENV
+
+      - name: Download latest official EasyTier Windows x64 core for bundled edition
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $headers = @{ "User-Agent" = "Etier-CI"; "Accept" = "application/vnd.github+json" }
+          if ($env:GH_TOKEN) { $headers["Authorization"] = "Bearer $($env:GH_TOKEN)" }
+
+          $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/EasyTier/EasyTier/releases/latest" -Headers $headers
+          $tag = $rel.tag_name
+          $asset = $rel.assets | Where-Object { $_.name -like "easytier-windows-x86_64-*.zip" } | Select-Object -First 1
+          if (-not $asset) { throw "Could not find easytier-windows-x86_64 zip in EasyTier release $tag" }
+
+          Write-Output "Bundling official EasyTier core $tag ($($asset.name))..."
+          $zipPath = "easytier-core.zip"
+          $tmpExtract = "easytier-core-tmp"
+          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zipPath -Headers @{ "User-Agent" = "Etier-CI" }
+          if (Test-Path $tmpExtract) { Remove-Item $tmpExtract -Recurse -Force }
+          Expand-Archive -Path $zipPath -DestinationPath $tmpExtract -Force
+
+          # Flatten extracted core files into src-tauri/bundled-core/<tag>/
+          $coreExe = Get-ChildItem $tmpExtract -Recurse -Filter "easytier-core.exe" | Select-Object -First 1
+          if (-not $coreExe) { throw "easytier-core.exe not found inside $($asset.name)" }
+          $srcDir = $coreExe.Directory.FullName
+          $dstDir = "src-tauri/bundled-core/$tag"
+          if (Test-Path "src-tauri/bundled-core") { Remove-Item "src-tauri/bundled-core" -Recurse -Force }
+          New-Item -ItemType Directory -Force -Path $dstDir | Out-Null
+
+          # Copy runtime binaries & DLLs (skip bulky web dashboard binaries not used by Etier GUI)
+          Get-ChildItem $srcDir -File | Where-Object {
+            $_.Name -notin @("easytier-web.exe", "easytier-web-embed.exe")
+          } | ForEach-Object {
+            Copy-Item $_.FullName (Join-Path $dstDir $_.Name) -Force
           }
-          Get-ChildItem release-assets | Select-Object Name, Length
+
+          Write-Output "Staged bundled core files:"
+          Get-ChildItem $dstDir | Select-Object Name, Length
+          Write-Output "BUNDLED_CORE_TAG=$tag" >> $env:GITHUB_ENV
+
+          @'
+          {
+            "bundle": {
+              "resources": ["bundled-core/**/*"]
+            }
+          }
+          '@ | Set-Content -Path "src-tauri/tauri.with-core.conf.json" -Encoding UTF8
+
+      - name: Build bundled-core installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Remove-Item "src-tauri/target/release/bundle/nsis/*.exe" -Force -ErrorAction SilentlyContinue
+          npx tauri build --config src-tauri/tauri.with-core.conf.json
+          $bundled = Get-ChildItem "src-tauri/target/release/bundle/nsis/*.exe" | Select-Object -First 1
+          if (-not $bundled) { throw "Bundled-core NSIS installer not found" }
+          $bundledName = $bundled.Name -replace "_x64-setup\.exe$", "_x64-with-core-setup.exe"
+          Copy-Item $bundled.FullName "release-assets/$bundledName"
+          if ($bundled.Length -le [int64]$env:PURE_INSTALLER_SIZE) {
+            throw "Bundled installer ($($bundled.Length)) is not larger than pure installer ($($env:PURE_INSTALLER_SIZE)) — resources may not have been included!"
+          }
+          Write-Output "BUNDLED_INSTALLER_NAME=$bundledName" >> $env:GITHUB_ENV
+          Get-ChildItem release-assets | Select-Object Name, @{N='MB';E={[math]::Round($_.Length/1MB,2)}}
+
       - uses: actions/upload-artifact@v4
         with:
           name: Etier-windows
           path: release-assets/*
+
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
@@ -45,16 +113,16 @@ jobs:
           body: |
             ## Etier ${{ github.ref_name }}
 
-            Windows 11 Fluent 雷达美学打造的轻量级 **EasyTier** 桌面客户端（Rust + Tauri 2 + React）。
+            Windows 11 Fluent 雷达美学打造的轻量级 **EasyTier** 桌面客户端。
 
             ### 下载选择（均已静态链接 MSVC CRT 与 WebView2Loader，无需额外下载任何 DLL 或 VC++ 运行库）
-            - **`Etier_*_x64-setup.exe`**（推荐）：标准中文安装程序，内置 WebView2 引导器，任意 Windows 10/11 电脑双击即可直接安装运行。
-            - **`Etier-${{ github.ref_name }}-windows-x64-portable.exe`**：单文件绿色便携版，双击即用，不依赖 `WebView2Loader.dll`（同目录新建 `core` 文件夹或 `portable.flag` 即启用便携模式）。
+            - **`${{ env.BUNDLED_INSTALLER_NAME }}`**（开箱即用 · 整合核心版）：已内置最新官方 EasyTier 核心 **`${{ env.BUNDLED_CORE_TAG }}`**，安装完成即可直接连接，无需再手动下载核心；后续仍可在「设置 → 核心管理」单独热更新或回滚核心。
+            - **`${{ env.PURE_INSTALLER_NAME }}`**（纯净版）：极简体积（不内置核心），适合已有核心或偏好按需在线拉取/离线导入核心的用户。
 
             ### 核心特性
-            - **一次授权，永久免 UAC 弹窗**：内置 `EtierService` 后台系统服务，首次点击「一键永久授权」后，后续普通双击启动、开机自启、切换网络与热更新核心均不再弹出管理员授权提示。
-            - **Win11 原生透明材质**：支持 Mica 云母 / Mica Alt / 亚克力 / 纯色，与浅/深色、多款强调色切换。
-            - **纯净设备主界面**：专注展示组网设备（雷达 / 列表视图），支持点击气泡查看详情、复制虚拟 IP 与 Ping 测速。
-            - **独立托管 EasyTier 核心**：安装包**不内置** `easytier-core.exe` / `easytier-cli.exe`，启动后在「设置 → 核心管理」一键从官方 Releases 拉取、独立热更新、多版本回滚或离线导入，核心更新与 GUI 完全解耦。
+            - **默认启用 QUIC 代理**：新建默认组网配置已开启 `enable_quic_proxy`，提升复杂网络下的 TCP 传输效率。
+            - **一次授权，永久免 UAC 弹窗**：内置 `EtierService` 后台系统服务，首次点击「一键永久授权」后，后续普通双击启动、开机自启与切换网络均不再弹出管理员授权提示。
+            - **Win11 原生透明材质 & Win10/Server 兼容**：支持 Mica / Mica Alt / 亚克力 / 纯色切换，并自动适配 Win10 / Windows Server 2022 无边框显示。
+            - **独立托管 EasyTier 核心**：核心存放于外部独立目录，支持在线检查 GitHub Releases 单独热更新、多版本共存一键回滚与离线导入。
             - **完整官方网络配置**：支持多网络档案、虚拟 IPv4 / DHCP、安全模式 / 临时凭证、初始节点、全部高级参数与 Flags、子网代理、SOCKS5、VPN 门户、端口转发、ACL 访问控制及 TOML 导入导出。
           files: release-assets/*

@@ -74,7 +74,67 @@ pub fn probe_binary_version(core_exe: &Path) -> String {
     String::new()
 }
 
+/// If this build was installed via the bundled-core installer, copies any pre-packaged
+/// `bundled-core/<version>/*` files next to `etier.exe` into the independent writable `core/`
+/// directory on first run, so the app works immediately out of the box while still allowing
+/// independent core hot-updates, version switching, and rollbacks.
+pub fn seed_bundled_cores_if_needed(custom_dir: &str) {
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let Some(exe_dir) = exe.parent() else {
+        return;
+    };
+
+    let candidates = [
+        exe_dir.join("bundled-core"),
+        exe_dir.join("resources").join("bundled-core"),
+    ];
+    let Some(bundled_root) = candidates.into_iter().find(|p| p.is_dir()) else {
+        return;
+    };
+
+    let (core_root, _) = resolve_core_root(custom_dir);
+    let Ok(entries) = fs::read_dir(&bundled_root) else {
+        return;
+    };
+
+    for entry in entries.flatten() {
+        let src_ver_dir = entry.path();
+        if !src_ver_dir.is_dir() {
+            continue;
+        }
+        if find_file_in_dir(&src_ver_dir, "easytier-core.exe").is_none() {
+            continue;
+        }
+        let ver_name = entry.file_name();
+        let dst_ver_dir = core_root.join(&ver_name);
+        if find_file_in_dir(&dst_ver_dir, "easytier-core.exe").is_some() {
+            continue;
+        }
+        let _ = fs::create_dir_all(&dst_ver_dir);
+        copy_dir_recursive(&src_ver_dir, &dst_ver_dir);
+    }
+}
+
+fn copy_dir_recursive(src: &Path, dst: &Path) {
+    let Ok(entries) = fs::read_dir(src) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let from = entry.path();
+        let to = dst.join(entry.file_name());
+        if from.is_dir() {
+            let _ = fs::create_dir_all(&to);
+            copy_dir_recursive(&from, &to);
+        } else if from.is_file() {
+            let _ = fs::copy(&from, &to);
+        }
+    }
+}
+
 pub fn scan_installed_cores(custom_dir: &str, active_version: &str) -> CoreOverview {
+    seed_bundled_cores_if_needed(custom_dir);
     let (core_root, portable) = resolve_core_root(custom_dir);
     let mut installed = Vec::new();
 

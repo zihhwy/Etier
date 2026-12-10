@@ -136,7 +136,7 @@ pub struct NetworkProfile {
     pub enable_kcp_proxy: bool,
     #[serde(default)]
     pub disable_kcp_input: bool,
-    #[serde(default)]
+    #[serde(default = "default_true")]
     pub enable_quic_proxy: bool,
     #[serde(default)]
     pub disable_quic_input: bool,
@@ -258,7 +258,7 @@ impl Default for NetworkProfile {
             latency_first: false,
             enable_kcp_proxy: false,
             disable_kcp_input: false,
-            enable_quic_proxy: false,
+            enable_quic_proxy: true,
             disable_quic_input: false,
             disable_relay_kcp: false,
             multi_thread: true,
