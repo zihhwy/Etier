@@ -1139,7 +1139,7 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
               <div className="space-y-0.5">
                 <div className="text-[15px] font-bold">Etier</div>
                 <div className="text-[12px]" style={{ color: "var(--nd-text2)" }}>
-                  GUI 外壳版本：v1.0.2
+                  GUI 外壳版本：v1.0.3
                 </div>
                 <div className="text-[12px]" style={{ color: "var(--nd-accent)" }}>
                   EasyTier 核心版本：{coreOverview?.activeVersion || "未安装"}（完全独立托管，支持单独热更新）

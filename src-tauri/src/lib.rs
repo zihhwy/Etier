@@ -18,8 +18,8 @@ pub fn run_uninstall_service() -> Result<(), String> {
 }
 
 use backdrop::{
-    apply_main_window_layout, apply_window_backdrop, is_process_elevated, relaunch_as_admin,
-    set_windows_autostart,
+    apply_main_window_layout, apply_window_backdrop, dock_window_bottom_right,
+    is_process_elevated, relaunch_as_admin, set_windows_autostart,
 };
 use core_manager::{
     delete_installed_core, download_and_install_core, fetch_remote_releases, import_local_core,
@@ -466,6 +466,10 @@ pub fn run() {
                 apply_main_window_layout(&win, &initial_size_mode, initial_lock_position);
                 if !start_minimized {
                     let _ = win.show();
+                    if initial_lock_position {
+                        // Re-dock after show() so DWMWA_EXTENDED_FRAME_BOUNDS reflects exact visible frame
+                        dock_window_bottom_right(&win);
+                    }
                     let _ = win.set_focus();
                 }
                 let app_handle = app.handle().clone();
@@ -510,6 +514,9 @@ pub fn run() {
                             }
                             let _ = w.show();
                             let _ = w.unminimize();
+                            if lock {
+                                dock_window_bottom_right(&w);
+                            }
                             let _ = w.set_focus();
                         }
                     }
@@ -542,6 +549,9 @@ pub fn run() {
                             }
                             let _ = w.show();
                             let _ = w.unminimize();
+                            if lock {
+                                dock_window_bottom_right(&w);
+                            }
                             let _ = w.set_focus();
                         }
                     }

@@ -181,11 +181,106 @@ pub fn set_windows_autostart(enabled: bool) -> Result<(), String> {
     }
 }
 
+/// Docks a window to the primary monitor's bottom-right work area with pixel-identical
+/// visible margins on both the right screen edge and the top of the Windows taskbar,
+/// compensating for Win11 DWM extended frame / invisible shadow borders.
+pub fn dock_window_bottom_right(window: &WebviewWindow) {
+    let scale = window.scale_factor().unwrap_or(1.0).max(0.5);
+    let margin_phys = (20.0 * scale).round() as i32;
+
+    #[cfg(target_os = "windows")]
+    {
+        use windows_sys::Win32::Foundation::RECT;
+        use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            GetWindowRect, SystemParametersInfoW, SPI_GETWORKAREA,
+        };
+
+        let work_area: Option<RECT> = unsafe {
+            let mut rc = RECT {
+                left: 0,
+                top: 0,
+                right: 0,
+                bottom: 0,
+            };
+            if SystemParametersInfoW(SPI_GETWORKAREA, 0, &mut rc as *mut RECT as *mut _, 0) != 0 {
+                Some(rc)
+            } else {
+                None
+            }
+        };
+
+        let Some(wa) = work_area else {
+            return;
+        };
+
+        if let Ok(hwnd) = window.hwnd() {
+            let hwnd_raw = hwnd.0;
+            let mut wr = RECT {
+                left: 0,
+                top: 0,
+                right: 0,
+                bottom: 0,
+            };
+            let mut dr = RECT {
+                left: 0,
+                top: 0,
+                right: 0,
+                bottom: 0,
+            };
+            let got_wr = unsafe { GetWindowRect(hwnd_raw, &mut wr) != 0 };
+            let got_dr = unsafe {
+                DwmGetWindowAttribute(
+                    hwnd_raw,
+                    DWMWA_EXTENDED_FRAME_BOUNDS as u32,
+                    &mut dr as *mut RECT as *mut _,
+                    std::mem::size_of::<RECT>() as u32,
+                ) == 0
+            };
+
+            if got_wr && got_dr && (dr.right > dr.left) && (dr.bottom > dr.top) {
+                let vis_w = dr.right - dr.left;
+                let vis_h = dr.bottom - dr.top;
+                let pad_left = dr.left - wr.left;
+                let pad_top = dr.top - wr.top;
+
+                let target_vis_x = (wa.right - vis_w - margin_phys).max(wa.left + margin_phys);
+                let target_vis_y = (wa.bottom - vis_h - margin_phys).max(wa.top + margin_phys);
+
+                let x = target_vis_x - pad_left;
+                let y = target_vis_y - pad_top;
+                let _ = window.set_position(tauri::Position::Physical(
+                    tauri::PhysicalPosition::new(x, y),
+                ));
+                return;
+            }
+        }
+
+        // Fallback before window is realized by DWM
+        let (win_w, win_h) = if let Ok(sz) = window.outer_size() {
+            (sz.width as i32, sz.height as i32)
+        } else {
+            ((378.0 * scale) as i32, (672.0 * scale) as i32)
+        };
+        let x = (wa.right - win_w - margin_phys).max(wa.left + margin_phys);
+        let y = (wa.bottom - win_h - margin_phys).max(wa.top + margin_phys);
+        let _ = window.set_position(tauri::Position::Physical(tauri::PhysicalPosition::new(
+            x, y,
+        )));
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (window, margin_phys);
+    }
+}
+
 /// Applies the main window's aspect ratio / resizability ("fixed" = 9:16 portrait, "free" = resizable)
 /// and optional bottom-right docking right above the Windows taskbar (like a native Win11 tray flyout).
 pub fn apply_main_window_layout(window: &WebviewWindow, size_mode: &str, lock_position: bool) {
     let scale = window.scale_factor().unwrap_or(1.0).max(0.5);
     let is_fixed = size_mode != "free";
+    let margin_phys = (20.0 * scale).round();
 
     // Obtain primary monitor work area (excludes taskbar) in physical pixels
     #[cfg(target_os = "windows")]
@@ -209,10 +304,7 @@ pub fn apply_main_window_layout(window: &WebviewWindow, size_mode: &str, lock_po
     #[cfg(not(target_os = "windows"))]
     let work_area: Option<(i32, i32, i32, i32)> = None;
 
-    let margin_phys = (12.0 * scale).round();
-
-    // Determine target physical size when in fixed 9:16 mode
-    let fixed_size_phys: Option<(u32, u32)> = if is_fixed {
+    if is_fixed {
         // Default portrait 9:16 flyout: 378 x 672 logical px, clamped cleanly into screen work area
         let mut target_h = (672.0 * scale).round();
         if let Some((_, top, _, bottom)) = work_area {
@@ -223,34 +315,17 @@ pub fn apply_main_window_layout(window: &WebviewWindow, size_mode: &str, lock_po
             }
         }
         let target_w = (target_h * 9.0 / 16.0).round();
-        Some((target_w as u32, target_h as u32))
-    } else {
-        None
-    };
-
-    if let Some((w, h)) = fixed_size_phys {
         let _ = window.set_resizable(true);
-        let _ = window.set_size(tauri::Size::Physical(tauri::PhysicalSize::new(w, h)));
+        let _ = window.set_size(tauri::Size::Physical(tauri::PhysicalSize::new(
+            target_w as u32,
+            target_h as u32,
+        )));
         let _ = window.set_resizable(false);
     } else {
         let _ = window.set_resizable(true);
     }
 
     if lock_position {
-        if let Some((left, top, right, bottom)) = work_area {
-            let (win_w, win_h) = if let Some((w, h)) = fixed_size_phys {
-                (w as i32, h as i32)
-            } else if let Ok(sz) = window.outer_size() {
-                (sz.width as i32, sz.height as i32)
-            } else {
-                ((378.0 * scale) as i32, (672.0 * scale) as i32)
-            };
-            let m = margin_phys as i32;
-            let x = (right - win_w - m).max(left + m);
-            let y = (bottom - win_h - m).max(top + m);
-            let _ = window.set_position(tauri::Position::Physical(tauri::PhysicalPosition::new(
-                x, y,
-            )));
-        }
+        dock_window_bottom_right(window);
     }
 }
