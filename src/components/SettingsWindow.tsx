@@ -78,7 +78,10 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
     peers: [],
     lastError: "",
     isAdmin: true,
+    serviceReady: false,
   });
+  const [svcBusy, setSvcBusy] = useState(false);
+  const [svcMsg, setSvcMsg] = useState("");
 
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [diagOutput, setDiagOutput] = useState<string>("");
@@ -866,31 +869,96 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
               </div>
             </div>
 
-            {/* Admin Privilege Card */}
-            <div className="nd-card p-3.5 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <ShieldAlert
-                  size={18}
-                  style={{
-                    color: runner.isAdmin ? "var(--nd-success)" : "var(--nd-warn)",
-                  }}
-                />
-                <div>
-                  <div className="text-[13px] font-semibold">
-                    当前权限：{runner.isAdmin ? "管理员模式（可创建 TUN 虚拟网卡）" : "普通用户模式"}
-                  </div>
-                  <div className="text-[11.5px]" style={{ color: "var(--nd-text3)" }}>
-                    EasyTier 在 Windows 上建立虚拟网卡需要管理员权限（除非开启 no_tun）
+            {/* One-Time Service Authorization / Admin Privilege Card */}
+            <div className="nd-card p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <ShieldAlert
+                    size={18}
+                    className="shrink-0"
+                    style={{
+                      color:
+                        runner.serviceReady || runner.isAdmin
+                          ? "var(--nd-success)"
+                          : "var(--nd-warn)",
+                    }}
+                  />
+                  <div className="min-w-0">
+                    <div className="text-[13px] font-semibold">
+                      {runner.serviceReady
+                        ? "后台免提权服务：已启用（后续无需管理员启动）"
+                        : runner.isAdmin
+                        ? "当前为临时管理员模式（建议安装免提权服务）"
+                        : "后台免提权服务：未安装"}
+                    </div>
+                    <div className="text-[11.5px]" style={{ color: "var(--nd-text3)" }}>
+                      安装系统服务 EtierService 仅需授权一次，之后普通双击启动与开机自启均不再弹 UAC
+                    </div>
                   </div>
                 </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {runner.serviceReady ? (
+                    <button
+                      disabled={svcBusy}
+                      onClick={async () => {
+                        setSvcBusy(true);
+                        setSvcMsg("");
+                        try {
+                          await invoke("uninstall_service");
+                          const st = await invoke<RunnerSnapshot>("get_runner_status");
+                          setRunner(st);
+                          setSvcMsg("已卸载后台服务");
+                        } catch (e) {
+                          setSvcMsg(String(e));
+                        } finally {
+                          setSvcBusy(false);
+                        }
+                      }}
+                      className="nd-btn"
+                      style={{ color: "var(--nd-error)" }}
+                    >
+                      {svcBusy ? "卸载中..." : "卸载服务"}
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        disabled={svcBusy}
+                        onClick={async () => {
+                          setSvcBusy(true);
+                          setSvcMsg("");
+                          try {
+                            const ok = await invoke<boolean>("install_service");
+                            const st = await invoke<RunnerSnapshot>("get_runner_status");
+                            setRunner(st);
+                            setSvcMsg(
+                              ok ? "免提权服务已启动！后续启动不再弹出 UAC" : "服务安装未完成，请确认 UAC 授权"
+                            );
+                          } catch (e) {
+                            setSvcMsg(String(e));
+                          } finally {
+                            setSvcBusy(false);
+                          }
+                        }}
+                        className="nd-btn-primary"
+                      >
+                        {svcBusy ? "授权中..." : "一键永久授权"}
+                      </button>
+                      {!runner.isAdmin && (
+                        <button
+                          onClick={() => invoke("restart_as_admin")}
+                          className="nd-btn"
+                        >
+                          临时提权
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
               </div>
-              {!runner.isAdmin && (
-                <button
-                  onClick={() => invoke("restart_as_admin")}
-                  className="nd-btn-primary shrink-0"
-                >
-                  提权重启
-                </button>
+              {svcMsg && (
+                <div className="text-[11.5px]" style={{ color: "var(--nd-accent)" }}>
+                  {svcMsg}
+                </div>
               )}
             </div>
           </div>

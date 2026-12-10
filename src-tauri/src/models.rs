@@ -420,6 +420,7 @@ pub struct RunnerSnapshot {
     pub peers: Vec<PeerNode>,
     pub last_error: String,
     pub is_admin: bool,
+    pub service_ready: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

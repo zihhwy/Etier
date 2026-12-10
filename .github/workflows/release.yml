@@ -52,6 +52,7 @@ jobs:
             - **`Etier-${{ github.ref_name }}-windows-x64-portable.exe`**：单文件绿色便携版，双击即用，不依赖 `WebView2Loader.dll`（同目录新建 `core` 文件夹或 `portable.flag` 即启用便携模式）。
 
             ### 核心特性
+            - **一次授权，永久免 UAC 弹窗**：内置 `EtierService` 后台系统服务，首次点击「一键永久授权」后，后续普通双击启动、开机自启、切换网络与热更新核心均不再弹出管理员授权提示。
             - **Win11 原生透明材质**：支持 Mica 云母 / Mica Alt / 亚克力 / 纯色，与浅/深色、多款强调色切换。
             - **纯净设备主界面**：专注展示组网设备（雷达 / 列表视图），支持点击气泡查看详情、复制虚拟 IP 与 Ping 测速。
             - **独立托管 EasyTier 核心**：安装包**不内置** `easytier-core.exe` / `easytier-cli.exe`，启动后在「设置 → 核心管理」一键从官方 Releases 拉取、独立热更新、多版本回滚或离线导入，核心更新与 GUI 完全解耦。

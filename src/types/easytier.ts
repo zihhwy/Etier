@@ -183,6 +183,7 @@ export interface RunnerSnapshot {
   peers: PeerNode[];
   lastError: string;
   isAdmin: boolean;
+  serviceReady: boolean;
 }
 
 export interface LogEntry {

@@ -2,7 +2,20 @@ mod backdrop;
 mod core_manager;
 mod et_runner;
 mod models;
+mod service_mode;
 mod toml_gen;
+
+pub fn run_service_daemon() {
+    service_mode::run_windows_service();
+}
+
+pub fn run_install_service() -> Result<(), String> {
+    service_mode::run_install_service_cli()
+}
+
+pub fn run_uninstall_service() -> Result<(), String> {
+    service_mode::run_uninstall_service_cli()
+}
 
 use backdrop::{
     apply_window_backdrop, is_process_elevated, relaunch_as_admin, set_windows_autostart,
@@ -257,8 +270,9 @@ fn open_core_directory(state: State<'_, AppState>) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn get_runner_status(state: State<'_, AppState>) -> RunnerSnapshot {
-    state.runner.get_snapshot()
+async fn get_runner_status(app: AppHandle, state: State<'_, AppState>) -> Result<RunnerSnapshot, String> {
+    let _ = state.runner.refresh_service_state(&app).await;
+    Ok(state.runner.get_snapshot())
 }
 
 #[tauri::command]
@@ -345,6 +359,45 @@ fn write_text_file(path: String, content: String) -> Result<(), String> {
 #[tauri::command]
 fn check_admin() -> bool {
     is_process_elevated()
+}
+
+#[tauri::command]
+async fn check_service_status(app: AppHandle, state: State<'_, AppState>) -> Result<bool, String> {
+    Ok(state.runner.refresh_service_state(&app).await)
+}
+
+#[tauri::command]
+async fn install_service(app: AppHandle, state: State<'_, AppState>) -> Result<bool, String> {
+    if is_process_elevated() {
+        service_mode::run_install_service_cli()?;
+    } else {
+        service_mode::request_install_service_uac()?;
+    }
+    // Wait up to 8 seconds for Windows SCM to finish starting EtierService
+    for _ in 0..16 {
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        if state.runner.refresh_service_state(&app).await {
+            return Ok(true);
+        }
+    }
+    Ok(state.runner.refresh_service_state(&app).await)
+}
+
+#[tauri::command]
+async fn uninstall_service(app: AppHandle, state: State<'_, AppState>) -> Result<bool, String> {
+    let _ = state.runner.stop(&app).await;
+    if is_process_elevated() {
+        service_mode::run_uninstall_service_cli()?;
+    } else {
+        service_mode::request_uninstall_service_uac()?;
+    }
+    for _ in 0..10 {
+        tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+        if !state.runner.refresh_service_state(&app).await {
+            return Ok(true);
+        }
+    }
+    Ok(!state.runner.refresh_service_state(&app).await)
 }
 
 #[tauri::command]
@@ -482,6 +535,9 @@ pub fn run() {
             read_text_file,
             write_text_file,
             check_admin,
+            check_service_status,
+            install_service,
+            uninstall_service,
             restart_as_admin,
         ])
         .build(tauri::generate_context!())

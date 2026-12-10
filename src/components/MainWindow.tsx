@@ -85,6 +85,7 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
   const [latestRelease, setLatestRelease] = useState<RemoteRelease | null>(null);
   const [updateDismissed, setUpdateDismissed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [installingSvc, setInstallingSvc] = useState(false);
   const [toastError, setToastError] = useState<string>("");
 
   const [runner, setRunner] = useState<RunnerSnapshot>({
@@ -100,6 +101,7 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
     peers: [],
     lastError: "",
     isAdmin: true,
+    serviceReady: false,
   });
 
   const activeProfile = useMemo(
@@ -249,6 +251,23 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
       await invoke("restart_as_admin");
     } catch (e) {
       setToastError(String(e));
+    }
+  };
+
+  const handleInstallService = async () => {
+    if (installingSvc) return;
+    setInstallingSvc(true);
+    setToastError("");
+    try {
+      const ok = await invoke<boolean>("install_service");
+      if (!ok) {
+        setToastError("服务启动未就绪，请重试或在设置中查看");
+      }
+      await refreshCoreAndStatus();
+    } catch (e) {
+      setToastError(String(e));
+    } finally {
+      setInstallingSvc(false);
     }
   };
 
@@ -468,10 +487,10 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
         </div>
       )}
 
-      {/* NON-ADMIN WARNING STRIP (EasyTier TUN requires elevation on Windows) */}
-      {!runner.isAdmin && !activeProfile?.noTun && (
+      {/* NON-ADMIN & NO SERVICE WARNING STRIP */}
+      {!runner.isAdmin && !runner.serviceReady && !activeProfile?.noTun && (
         <div
-          className="flex items-center justify-between px-4 py-1.5 shrink-0 gap-2 text-[11.5px]"
+          className="flex items-center justify-between px-3.5 py-1.5 shrink-0 gap-2 text-[11.5px]"
           style={{
             background: "var(--nd-warn-bg)",
             borderBottom: "1px solid var(--nd-border)",
@@ -480,15 +499,26 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
         >
           <span className="flex items-center gap-1.5 truncate">
             <ShieldAlert size={13} className="shrink-0" />
-            创建虚拟网卡需管理员权限
+            虚拟网卡需权限（一次授权免弹窗）
           </span>
-          <button
-            onClick={handleRestartAsAdmin}
-            className="nd-btn shrink-0"
-            style={{ padding: "2px 8px", fontSize: "11px" }}
-          >
-            管理员重启
-          </button>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              disabled={installingSvc}
+              onClick={handleInstallService}
+              className="nd-btn-primary shrink-0"
+              style={{ padding: "2px 8px", fontSize: "11px" }}
+            >
+              {installingSvc ? "授权中..." : "一键永久授权"}
+            </button>
+            <button
+              onClick={handleRestartAsAdmin}
+              className="nd-btn shrink-0"
+              style={{ padding: "2px 7px", fontSize: "11px" }}
+              title="仅本次以管理员重启"
+            >
+              临时提权
+            </button>
+          </div>
         </div>
       )}
 
