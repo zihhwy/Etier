@@ -58,7 +58,7 @@ html[data-backdrop="solid"] body {
   background: var(--nd-solid-bg);
 }
 
-/* Accent color presets (NekoDrop Themes) */
+/* Accent color presets */
 html[data-accent="cyan"] { --nd-accent: #008CE6; --nd-accent-subtle: rgba(0, 140, 230, 0.12); }
 html.dark[data-accent="cyan"] { --nd-accent: #38C6FF; --nd-accent-subtle: rgba(56, 198, 255, 0.16); }
 

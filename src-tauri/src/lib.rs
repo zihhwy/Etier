@@ -27,6 +27,7 @@ use toml_gen::{parse_toml_to_profile, profile_to_toml};
 pub struct AppState {
     pub settings: Mutex<AppSettings>,
     pub runner: Arc<EtRunner>,
+    pub pending_settings_tab: Mutex<String>,
 }
 
 fn settings_file_path() -> PathBuf {
@@ -101,15 +102,25 @@ fn apply_backdrop_all(app: AppHandle, material: String, dark: bool) {
 }
 
 #[tauri::command]
-fn open_settings_window(
+fn get_pending_settings_tab(state: State<'_, AppState>) -> String {
+    state.pending_settings_tab.lock().unwrap().clone()
+}
+
+/// IMPORTANT: Must be `async fn` so WebviewWindowBuilder::build() never runs synchronously
+/// on the Windows UI thread (which deadlocks WebView2 initialization into a white screen),
+/// and uses `WebviewUrl::App("index.html".into())` without query strings so Tauri's asset
+/// resolver never percent-encodes `?` into a 404.
+#[tauri::command]
+async fn open_settings_window(
     app: AppHandle,
     state: State<'_, AppState>,
     tab: Option<String>,
     is_dark: Option<bool>,
 ) -> Result<(), String> {
     let tab_name = tab.unwrap_or_else(|| "network".to_string());
+    *state.pending_settings_tab.lock().unwrap() = tab_name.clone();
     let settings = state.settings.lock().unwrap().clone();
-    let dark = is_dark.unwrap_or(false);
+    let dark = is_dark.unwrap_or(settings.theme_mode == "dark");
 
     if let Some(win) = app.get_webview_window("settings") {
         let _ = win.show();
@@ -119,8 +130,7 @@ fn open_settings_window(
         return Ok(());
     }
 
-    let url = format!("index.html?window=settings&tab={}", tab_name);
-    let win = WebviewWindowBuilder::new(&app, "settings", WebviewUrl::App(url.into()))
+    let win = WebviewWindowBuilder::new(&app, "settings", WebviewUrl::App("index.html".into()))
         .title("设置 — Etier")
         .inner_size(620.0, 720.0)
         .min_inner_size(520.0, 560.0)
@@ -358,6 +368,7 @@ pub fn run() {
         .manage(AppState {
             settings: Mutex::new(initial_settings),
             runner,
+            pending_settings_tab: Mutex::new("network".to_string()),
         })
         .setup(move |app| {
             // Apply Win11 Mica/Acrylic to main window immediately
@@ -401,13 +412,17 @@ pub fn run() {
                         }
                     }
                     "settings" => {
-                        let st = app.state::<AppState>();
-                        let _ = open_settings_window(
-                            app.clone(),
-                            st,
-                            Some("network".to_string()),
-                            None,
-                        );
+                        let handle = app.clone();
+                        tauri::async_runtime::spawn(async move {
+                            let st = handle.state::<AppState>();
+                            let _ = open_settings_window(
+                                handle.clone(),
+                                st,
+                                Some("network".to_string()),
+                                None,
+                            )
+                            .await;
+                        });
                     }
                     "quit" => {
                         let handle = app.clone();
@@ -446,6 +461,7 @@ pub fn run() {
             get_settings,
             save_settings,
             apply_backdrop_all,
+            get_pending_settings_tab,
             open_settings_window,
             get_core_overview,
             check_core_releases,

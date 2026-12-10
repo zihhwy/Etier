@@ -45,7 +45,7 @@ jobs:
           body: |
             ## Etier ${{ github.ref_name }}
 
-            仿照 **nekodrop** Windows 11 Fluent 雷达美学打造的轻量级 **EasyTier** 桌面客户端（Rust + Tauri 2 + React）。
+            Windows 11 Fluent 雷达美学打造的轻量级 **EasyTier** 桌面客户端（Rust + Tauri 2 + React）。
 
             ### 下载选择（均已静态链接 MSVC CRT 与 WebView2Loader，无需额外下载任何 DLL 或 VC++ 运行库）
             - **`Etier_*_x64-setup.exe`**（推荐）：标准中文安装程序，内置 WebView2 引导器，任意 Windows 10/11 电脑双击即可直接安装运行。

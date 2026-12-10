@@ -1,7 +1,7 @@
 use tauri::WebviewWindow;
 
 /// Applies authentic Windows 11 DWM Mica / Mica Alt (Tabbed) / Acrylic / Solid backdrop
-/// plus native Win11 rounded window corners, matching NekoDrop's fluent glass aesthetics.
+/// plus native Win11 rounded window corners and fluent glass aesthetics.
 pub fn apply_window_backdrop(window: &WebviewWindow, material: &str, dark: bool) {
     #[cfg(target_os = "windows")]
     {

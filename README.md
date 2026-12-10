@@ -1,6 +1,6 @@
 # Etier
 
-一款仿照 [nekodrop](https://github.com/zheznanohana/nekodrop) Windows 11 Fluent 雷达美学风格二开的 **EasyTier** 桌面客户端，基于 **Rust + Tauri 2 + React + TypeScript** 构建。
+一款 Windows 11 Fluent 雷达美学风格的轻量级 **EasyTier** 桌面客户端，基于 **Rust + Tauri 2 + React + TypeScript** 构建。
 
 ## 核心特色
 

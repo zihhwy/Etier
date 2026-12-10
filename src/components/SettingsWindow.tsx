@@ -87,6 +87,10 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
   const [savedNotice, setSavedNotice] = useState(false);
 
   useEffect(() => {
+    if (initialTab) setTab(initialTab);
+  }, [initialTab]);
+
+  useEffect(() => {
     setDraft(settings);
   }, [settings]);
 
@@ -304,7 +308,7 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
         </button>
       </header>
 
-      {/* Pivot Tabs (NekoDrop SettingsWindow style) */}
+      {/* Pivot Tabs */}
       <nav
         className="px-4 flex items-center overflow-x-auto shrink-0"
         style={{ borderBottom: "1px solid var(--nd-border)" }}
@@ -1017,7 +1021,7 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
                 <strong>架构特点：</strong>GUI 客户端仅负责雷达可视化、Windows 11 DWM Mica/Acrylic 透明外观、配置生成与生命周期托管；<code>easytier-core.exe</code> 与 <code>easytier-cli.exe</code> 独立存放在外部用户目录（或同级便携目录），支持在线检查 GitHub Releases 单独热更新、多版本共存一键回滚与离线导入。
               </p>
               <p className="m-0">
-                界面风格致敬开源项目 <strong>nekodrop</strong> 的 Windows 11 Fluent 雷达交互美学；组网核心由开源项目 <strong>EasyTier</strong> 驱动。
+                采用 Windows 11 Fluent 雷达交互设计；组网核心由开源项目 <strong>EasyTier</strong> 驱动。
               </p>
             </div>
           </div>

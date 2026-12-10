@@ -297,7 +297,7 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
         if (selectedPeerId) setSelectedPeerId(null);
       }}
     >
-      {/* 1. TITLE BAR (40px, NekoDrop exact layout, draggable) */}
+      {/* 1. TITLE BAR (40px, draggable) */}
       <header
         data-tauri-drag-region
         className="h-[40px] px-3 flex items-center justify-between shrink-0"
@@ -650,7 +650,7 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
                     zIndex: isSelected ? 30 : 15,
                   }}
                 >
-                  {/* Popover Detail Bubble (NekoDrop AskBubble style!) */}
+                  {/* Popover Detail Bubble */}
                   {isSelected && (
                     <div
                       onClick={(e) => e.stopPropagation()}
@@ -799,7 +799,7 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
               );
             })}
 
-            {/* Bottom Smart Hint inside Radar (NekoDrop Hint style) */}
+            {/* Bottom Smart Hint inside Radar */}
             {!coreOverview?.activeVersion ? (
               <div className="absolute inset-x-5 bottom-4 flex flex-col items-center text-center z-20">
                 <div className="text-[13px] font-semibold">尚未安装 EasyTier 独立核心</div>

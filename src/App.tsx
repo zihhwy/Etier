@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { MainWindow } from "./components/MainWindow";
 import { SettingsWindow } from "./components/SettingsWindow";
 import { AppSettings, createEmptyProfile } from "./types/easytier";
@@ -27,14 +28,52 @@ function resolveIsDark(mode: AppSettings["themeMode"]): boolean {
   return window.matchMedia("(prefers-color-scheme: dark)").matches;
 }
 
-export const App: React.FC = () => {
+function detectWindowKind(): "main" | "settings" {
+  try {
+    const label = getCurrentWindow().label;
+    if (label === "settings") return "settings";
+  } catch {
+    // fallback for browser preview
+  }
   const params = new URLSearchParams(window.location.search);
-  const windowKind = params.get("window") || "main";
-  const initialTab = params.get("tab") || "network";
+  return params.get("window") === "settings" ? "settings" : "main";
+}
 
+class AppErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { error: string | null }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { error: null };
+  }
+  static getDerivedStateFromError(err: unknown) {
+    return { error: String(err) };
+  }
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="h-full w-full p-5 flex flex-col items-center justify-center text-center gap-2">
+          <div className="text-sm font-semibold">页面渲染异常</div>
+          <div className="text-xs opacity-75 break-all">{this.state.error}</div>
+          <button
+            onClick={() => window.location.reload()}
+            className="nd-btn-primary mt-2"
+          >
+            重新加载
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+export const App: React.FC = () => {
+  const [windowKind] = useState<"main" | "settings">(() => detectWindowKind());
+  const [initialTab, setInitialTab] = useState<string>("network");
   const [settings, setSettings] = useState<AppSettings>(FALLBACK_SETTINGS);
   const [isDark, setIsDark] = useState<boolean>(() => resolveIsDark("system"));
-  const [loaded, setLoaded] = useState(false);
 
   const applyThemeAttributes = (s: AppSettings, dark: boolean) => {
     const html = document.documentElement;
@@ -44,6 +83,16 @@ export const App: React.FC = () => {
   };
 
   useEffect(() => {
+    applyThemeAttributes(FALLBACK_SETTINGS, resolveIsDark("system"));
+
+    if (windowKind === "settings") {
+      invoke<string>("get_pending_settings_tab")
+        .then((t) => {
+          if (t) setInitialTab(t);
+        })
+        .catch(() => {});
+    }
+
     invoke<AppSettings>("get_settings")
       .then((s) => {
         setSettings(s);
@@ -51,9 +100,8 @@ export const App: React.FC = () => {
         setIsDark(dark);
         applyThemeAttributes(s, dark);
         invoke("apply_backdrop_all", { material: s.backdrop, dark }).catch(() => {});
-        setLoaded(true);
       })
-      .catch(() => setLoaded(true));
+      .catch(() => {});
 
     const unlisten = listen<AppSettings>("settings-updated", (e) => {
       const next = e.payload;
@@ -81,7 +129,7 @@ export const App: React.FC = () => {
       unlisten.then((f) => f());
       media.removeEventListener("change", onMediaChange);
     };
-  }, []);
+  }, [windowKind]);
 
   const handleSettingsChange = (next: AppSettings) => {
     setSettings(next);
@@ -90,23 +138,23 @@ export const App: React.FC = () => {
     applyThemeAttributes(next, dark);
   };
 
-  if (!loaded) {
-    return <div className="h-full w-full" />;
-  }
-
-  return windowKind === "settings" ? (
-    <SettingsWindow
-      settings={settings}
-      isDark={isDark}
-      initialTab={initialTab}
-      onSettingsChange={handleSettingsChange}
-    />
-  ) : (
-    <MainWindow
-      settings={settings}
-      isDark={isDark}
-      onSettingsChange={handleSettingsChange}
-    />
+  return (
+    <AppErrorBoundary>
+      {windowKind === "settings" ? (
+        <SettingsWindow
+          settings={settings}
+          isDark={isDark}
+          initialTab={initialTab}
+          onSettingsChange={handleSettingsChange}
+        />
+      ) : (
+        <MainWindow
+          settings={settings}
+          isDark={isDark}
+          onSettingsChange={handleSettingsChange}
+        />
+      )}
+    </AppErrorBoundary>
   );
 };
 

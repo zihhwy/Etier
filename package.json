@@ -1,7 +1,7 @@
 {
   "name": "etier",
   "version": "1.0.0",
-  "description": "Etier — NekoDrop-inspired Fluent Windows 11 GUI for EasyTier with independent core management",
+  "description": "Etier — Fluent Windows 11 GUI for EasyTier with independent core management",
   "private": true,
   "type": "module",
   "scripts": {
