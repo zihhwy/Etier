@@ -1,2 +1,5 @@
 [target.x86_64-pc-windows-gnu]
 rustflags = ["-C", "link-self-contained=no", "-C", "link-arg=-Wl,--disable-high-entropy-va"]
+
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
