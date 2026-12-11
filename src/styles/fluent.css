@@ -442,11 +442,50 @@ html, body, #root {
   0%, 100% { transform: scale(0.95); opacity: 0.65; }
   50% { transform: scale(1.1); opacity: 1; }
 }
+@keyframes paperBlobMorph {
+  0%, 100% {
+    border-radius: 46% 54% 52% 48% / 48% 45% 55% 52%;
+    transform: translate(-50%, -50%) scale(1) rotate(0deg);
+  }
+  33% {
+    border-radius: 54% 46% 45% 55% / 52% 56% 44% 48%;
+    transform: translate(-50%, -50%) scale(1.035) rotate(6deg);
+  }
+  66% {
+    border-radius: 48% 52% 56% 44% / 44% 50% 50% 56%;
+    transform: translate(-50%, -50%) scale(0.98) rotate(-5deg);
+  }
+}
+@keyframes paperRippleOut {
+  0% {
+    transform: translate(-50%, -50%) scale(0.86);
+    opacity: 0.55;
+  }
+  70% {
+    opacity: 0.16;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.48);
+    opacity: 0;
+  }
+}
 .spin-dash {
   animation: radarSpin 2s linear infinite;
 }
 .breath-halo {
   animation: radarBreath 2.4s ease-in-out infinite;
+}
+.paper-blob-core {
+  animation: paperBlobMorph 7.5s ease-in-out infinite;
+  will-change: transform, border-radius;
+}
+.paper-blob-ripple {
+  animation: paperRippleOut 4.4s cubic-bezier(0.22, 0.61, 0.36, 1) infinite;
+  will-change: transform, opacity;
+}
+.paper-blob-ripple-delay {
+  animation: paperRippleOut 4.4s cubic-bezier(0.22, 0.61, 0.36, 1) -2.2s infinite;
+  will-change: transform, opacity;
 }
 
 /* Thin Windows 11 scrollbar */

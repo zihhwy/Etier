@@ -3,13 +3,10 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
-  Activity,
   ChevronDown,
   Copy,
   Laptop,
-  LayoutGrid,
   Monitor,
-  Network,
   RefreshCw,
   Server,
   Settings,
@@ -671,19 +668,15 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
 
         {/* Right Controls */}
         <div className="flex items-center gap-0.5 shrink-0">
-          {!isNextTheme && (
-            <>
-              <button
-                onClick={() => handleOpenSettings("network")}
-                className="nd-title-btn"
-                title="设置"
-              >
-                <Settings size={14} />
-              </button>
+          <button
+            onClick={() => handleOpenSettings("network")}
+            className="nd-title-btn"
+            title="设置"
+          >
+            <Settings size={14} />
+          </button>
 
-              <div className="w-px h-3.5 mx-1" style={{ background: "var(--nd-border)" }} />
-            </>
-          )}
+          <div className="w-px h-3.5 mx-1" style={{ background: "var(--nd-border)" }} />
 
           <button
             onClick={handleCloseWindow}
@@ -933,7 +926,7 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
           </div>
         )}
 
-        {/* Stage Header + Radar / List Segmented Toggle (Next uses bottom nav tabs instead) */}
+        {/* Stage Header + Radar / List Segmented Toggle */}
         <div className="flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
             <h2 className="text-[13.5px] font-semibold m-0">
@@ -960,26 +953,24 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
             )}
           </div>
 
-          {!isNextTheme && (
-            <div className="nd-segment-box">
-              <button
-                onClick={() => setView("radar")}
-                data-active={view === "radar"}
-                className="nd-segment"
-              >
-                <RadarTabIcon size={16} />
-                雷达
-              </button>
-              <button
-                onClick={() => setView("list")}
-                data-active={view === "list"}
-                className="nd-segment"
-              >
-                <ListTabIcon size={16} />
-                列表
-              </button>
-            </div>
-          )}
+          <div className="nd-segment-box">
+            <button
+              onClick={() => setView("radar")}
+              data-active={view === "radar"}
+              className="nd-segment"
+            >
+              <RadarTabIcon size={16} />
+              {isNextTheme ? "拓扑" : "雷达"}
+            </button>
+            <button
+              onClick={() => setView("list")}
+              data-active={view === "list"}
+              className="nd-segment"
+            >
+              <ListTabIcon size={16} />
+              列表
+            </button>
+          </div>
         </div>
 
         {/* RADAR / TOPOLOGY VIEW */}
@@ -992,15 +983,30 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
               boxShadow: isPaperTheme || isNextTheme ? "0 4px 14px rgba(15, 23, 42, 0.05)" : undefined,
             }}
           >
-            {/* PAPER THEME: Cozy pastel sky-blue organic halo wash behind center */}
+            {/* PAPER THEME: Cozy pastel sky-blue organic blob with smooth layered ripple animation */}
             {isPaperTheme && (
-              <div
-                className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[176px] h-[168px] pointer-events-none"
-                style={{
-                  background: "var(--nd-paper-blob)",
-                  borderRadius: "46% 54% 52% 48% / 48% 45% 55% 52%",
-                }}
-              />
+              <>
+                <div
+                  className="absolute left-1/2 top-1/2 w-[176px] h-[168px] pointer-events-none paper-blob-ripple"
+                  style={{
+                    background: "var(--nd-paper-blob)",
+                    borderRadius: "48% 52% 50% 50% / 50% 48% 52% 50%",
+                  }}
+                />
+                <div
+                  className="absolute left-1/2 top-1/2 w-[176px] h-[168px] pointer-events-none paper-blob-ripple-delay"
+                  style={{
+                    background: "var(--nd-paper-blob)",
+                    borderRadius: "52% 48% 46% 54% / 46% 52% 48% 54%",
+                  }}
+                />
+                <div
+                  className="absolute left-1/2 top-1/2 w-[176px] h-[168px] pointer-events-none paper-blob-core"
+                  style={{
+                    background: "var(--nd-paper-blob)",
+                  }}
+                />
+              </>
             )}
 
             {/* Concentric Radar Rings */}
@@ -1477,114 +1483,73 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
 
         {/* NEXT THEME: REAL-TIME NETWORK TRAFFIC DUAL SPARKLINE CARD */}
         {isNextTheme && (
-          <>
-            <div className="nd-card px-3 py-2 shrink-0">
-              <div className="flex items-center justify-between text-[11px] mb-1">
-                <span className="font-semibold" style={{ color: "var(--nd-text2)" }}>
-                  实时网络流量
-                </span>
-                <span style={{ color: "var(--nd-text3)" }}>最近 60 秒</span>
+          <div className="nd-card px-3 py-2.5 shrink-0">
+            <div className="flex items-center justify-between text-[11px] mb-1">
+              <span className="font-semibold" style={{ color: "var(--nd-text2)" }}>
+                实时网络流量
+              </span>
+              <span style={{ color: "var(--nd-text3)" }}>最近 60 秒</span>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <div className="text-[12px] font-bold font-mono mb-0.5" style={{ color: "var(--nd-text)" }}>
+                  <span style={{ color: "var(--nd-accent)" }}>↓</span>{" "}
+                  {formatRate(latestRatePoint.rxRate)}
+                </div>
+                <MiniSparkline
+                  values={trafficSeries.map((p) => p.rxRate)}
+                  stroke={isDark ? "#38BDF8" : "#2563EB"}
+                  gradId="nextRxGrad"
+                />
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <div className="text-[12px] font-bold font-mono mb-0.5" style={{ color: "var(--nd-text)" }}>
-                    <span style={{ color: "var(--nd-accent)" }}>↓</span>{" "}
-                    {formatRate(latestRatePoint.rxRate)}
-                  </div>
-                  <MiniSparkline
-                    values={trafficSeries.map((p) => p.rxRate)}
-                    stroke={isDark ? "#38BDF8" : "#2563EB"}
-                    gradId="nextRxGrad"
-                  />
+              <div>
+                <div className="text-[12px] font-bold font-mono mb-0.5" style={{ color: "var(--nd-text)" }}>
+                  <span style={{ color: "var(--nd-success)" }}>↑</span>{" "}
+                  {formatRate(latestRatePoint.txRate)}
                 </div>
-                <div>
-                  <div className="text-[12px] font-bold font-mono mb-0.5" style={{ color: "var(--nd-text)" }}>
-                    <span style={{ color: "var(--nd-success)" }}>↑</span>{" "}
-                    {formatRate(latestRatePoint.txRate)}
-                  </div>
-                  <MiniSparkline
-                    values={trafficSeries.map((p) => p.txRate)}
-                    stroke={isDark ? "#34D399" : "#16A34A"}
-                    gradId="nextTxGrad"
-                  />
-                </div>
+                <MiniSparkline
+                  values={trafficSeries.map((p) => p.txRate)}
+                  stroke={isDark ? "#34D399" : "#16A34A"}
+                  gradId="nextTxGrad"
+                />
               </div>
             </div>
-
-            {/* NEXT THEME: 4-TAB BOTTOM NAVIGATION BAR (概览 / 设备 / 监控 / 设置) */}
-            <nav className="nd-card p-1 grid grid-cols-4 gap-1 shrink-0">
-              <button
-                onClick={() => setView("radar")}
-                className="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg border-none cursor-pointer transition text-[11px]"
-                style={{
-                  background: view === "radar" ? "var(--nd-accent-subtle)" : "transparent",
-                  color: view === "radar" ? "var(--nd-accent)" : "var(--nd-text2)",
-                  fontWeight: view === "radar" ? 600 : 400,
-                }}
-              >
-                <LayoutGrid size={15} />
-                <span>概览</span>
-              </button>
-              <button
-                onClick={() => setView("list")}
-                className="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg border-none cursor-pointer transition text-[11px]"
-                style={{
-                  background: view === "list" ? "var(--nd-accent-subtle)" : "transparent",
-                  color: view === "list" ? "var(--nd-accent)" : "var(--nd-text2)",
-                  fontWeight: view === "list" ? 600 : 400,
-                }}
-              >
-                <Network size={15} />
-                <span>设备</span>
-              </button>
-              <button
-                onClick={() => handleOpenSettings("logs")}
-                className="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg border-none cursor-pointer transition text-[11px]"
-                style={{
-                  background: "transparent",
-                  color: "var(--nd-text2)",
-                }}
-              >
-                <Activity size={15} />
-                <span>监控</span>
-              </button>
-              <button
-                onClick={() => handleOpenSettings("network")}
-                className="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg border-none cursor-pointer transition text-[11px]"
-                style={{
-                  background: "transparent",
-                  color: "var(--nd-text2)",
-                }}
-              >
-                <Settings size={15} />
-                <span>设置</span>
-              </button>
-            </nav>
-          </>
+          </div>
         )}
       </main>
 
-      {/* 4. COMPACT FOOTER (Mica & Paper only; Next theme removes bottom footer bar for cleaner topology space) */}
-      {!isNextTheme && (
-        <footer
-          className="h-[38px] px-4 flex items-center justify-between shrink-0 text-[12px]"
-          style={{ borderTop: "1px solid var(--nd-border)" }}
-        >
-          <div className="flex items-center gap-1.5 min-w-0" style={{ color: "var(--nd-text2)" }}>
-            <RefreshCw
-              size={12}
-              className={runner.starting ? "animate-spin shrink-0" : "shrink-0"}
+      {/* 4. COMPACT FOOTER (38px) */}
+      <footer
+        className="h-[38px] px-4 flex items-center justify-between shrink-0 text-[12px]"
+        style={{ borderTop: "1px solid var(--nd-border)" }}
+      >
+        <div className="flex items-center gap-1.5 min-w-0" style={{ color: "var(--nd-text2)" }}>
+          <RefreshCw
+            size={12}
+            className={runner.starting ? "animate-spin shrink-0" : "shrink-0"}
+          />
+          <span className="truncate">
+            {isNextTheme ? "EasyTier Core " : "核心: "}
+            <strong style={{ color: "var(--nd-text)" }}>
+              {coreOverview?.activeVersion || "未安装"}
+            </strong>
+            {!isNextTheme && (coreOverview?.portableMode ? " (便携)" : " (独立)")}
+          </span>
+        </div>
+
+        {isNextTheme && (
+          <div
+            className="flex items-center gap-1.5 text-[11.5px] font-medium shrink-0"
+            style={{ color: runner.running ? "var(--nd-success)" : "var(--nd-text3)" }}
+          >
+            <span
+              className="w-[6px] h-[6px] rounded-full"
+              style={{ background: runner.running ? "var(--nd-success)" : "var(--nd-text3)" }}
             />
-            <span className="truncate">
-              核心:{" "}
-              <strong style={{ color: "var(--nd-text)" }}>
-                {coreOverview?.activeVersion || "未安装"}
-              </strong>
-              {coreOverview?.portableMode ? " (便携)" : " (独立)"}
-            </span>
+            {runner.running ? "正常运行" : "未运行"}
           </div>
-        </footer>
-      )}
+        )}
+      </footer>
     </div>
   );
 };
