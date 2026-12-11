@@ -197,7 +197,7 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
         downloadUrl: rel.downloadUrl,
         autoSwitch: true,
       });
-      setCoreActionMsg(`已独立安装并热切换到核心 ${rel.tag}（GUI 无需重启）`);
+      setCoreActionMsg(`已安装并切换到 ${rel.tag}`);
       await refreshCore();
     } catch (e) {
       setReleaseError(String(e));
@@ -370,7 +370,7 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-[13px] font-semibold">当前 EasyTier 独立核心</span>
+                    <span className="text-[13px] font-semibold">当前核心</span>
                     <span
                       className="text-[11px] px-2 py-0.5 rounded-full font-semibold"
                       style={{
@@ -384,13 +384,7 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
                     >
                       {coreOverview?.activeVersion
                         ? `${coreOverview.activeVersion}${runner.running ? " · 运行中" : " · 已就绪"}`
-                        : "未安装核心"}
-                    </span>
-                    <span
-                      className="text-[10.5px] px-1.5 py-0.5 rounded font-mono"
-                      style={{ background: "var(--nd-card-hover)", color: "var(--nd-text3)" }}
-                    >
-                      windows-{coreOverview?.arch || "x86_64"}
+                        : "未安装"}
                     </span>
                   </div>
                   <div
@@ -404,7 +398,7 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
                   <button
                     onClick={() => invoke("open_core_directory")}
                     className="nd-btn"
-                    title="在资源管理器中打开核心目录"
+                    title="在资源管理器中打开目录"
                   >
                     <FolderOpen size={13} /> 打开目录
                   </button>
@@ -413,25 +407,15 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
                   </button>
                 </div>
               </div>
-
-              <div className="text-[11.5px]" style={{ color: "var(--nd-text3)" }}>
-                本程序<strong>完全不内置打包</strong> <code>easytier-core.exe</code> 与{" "}
-                <code>easytier-cli.exe</code>；所有核心版本均独立存放在上方目录，可单独升级、回滚或替换。
-              </div>
             </div>
 
             {/* Download / Mirror / Channel Controls */}
             <div className="nd-card p-3.5 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <div>
-                  <div className="text-[13px] font-semibold">在线拉取官方核心（热更新）</div>
-                  <div className="text-[11.5px]" style={{ color: "var(--nd-text2)" }}>
-                    来源：github.com/EasyTier/EasyTier Releases
-                  </div>
-                </div>
+                <div className="text-[13px] font-semibold">在线更新</div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button onClick={handleImportCore} className="nd-btn">
-                    <HardDriveDownload size={13} /> 离线导入 ZIP/EXE
+                    <HardDriveDownload size={13} /> 离线导入
                   </button>
                   <button
                     onClick={handleCheckReleases}
@@ -447,7 +431,7 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1">
                   <label className="text-[11px]" style={{ color: "var(--nd-text3)" }}>
-                    下载加速镜像源
+                    下载源
                   </label>
                   <select
                     className="nd-select w-full"
@@ -549,7 +533,7 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
               {remoteReleases.length > 0 && (
                 <div className="space-y-1.5 pt-1">
                   <div className="text-[12px] font-medium" style={{ color: "var(--nd-text2)" }}>
-                    官方可下载版本
+                    可用版本
                   </div>
                   <div className="space-y-1.5 max-h-48 overflow-y-auto thin-scroll pr-0.5">
                     {remoteReleases.map((rel, i) => {
@@ -641,11 +625,11 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
             {/* Installed Local Versions (Multi-version Coexistence / Rollback) */}
             <div className="nd-card p-3.5 space-y-2">
               <div className="text-[13px] font-semibold">
-                本地已缓存核心版本 ({coreOverview?.installed.length ?? 0})
+                已安装版本 ({coreOverview?.installed.length ?? 0})
               </div>
               {!coreOverview?.installed.length ? (
                 <div className="text-[12px] py-2" style={{ color: "var(--nd-text3)" }}>
-                  暂无已安装核心，请点击上方「下载并启用」或「离线导入 ZIP/EXE」。
+                  暂无已安装核心
                 </div>
               ) : (
                 <div className="space-y-1.5">
@@ -672,14 +656,6 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
                               }}
                             >
                               当前启用
-                            </span>
-                          )}
-                          {item.hasWintun && (
-                            <span
-                              className="text-[10px] px-1.5 py-0.2 rounded"
-                              style={{ background: "var(--nd-card)", color: "var(--nd-text3)" }}
-                            >
-                              wintun.dll ✓
                             </span>
                           )}
                         </div>
@@ -728,7 +704,7 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
                 <div>
                   <div className="text-[13px] font-semibold">主题风格</div>
                   <div className="text-[12px]" style={{ color: "var(--nd-text2)" }}>
-                    原生 Mica 透明、手账点阵纸感与科技拓扑三种界面主题
+                    切换界面视觉风格
                   </div>
                 </div>
                 <div className="nd-segment-box shrink-0">
@@ -757,7 +733,7 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
                 <div>
                   <div className="text-[13px] font-semibold">深浅色外观</div>
                   <div className="text-[12px]" style={{ color: "var(--nd-text2)" }}>
-                    自动跟随 Windows 系统或手动锁定
+                    浅色、深色或跟随系统
                   </div>
                 </div>
                 <div className="nd-segment-box shrink-0">
@@ -786,7 +762,7 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
                 <div>
                   <div className="text-[13px] font-semibold">主题强调色</div>
                   <div className="text-[12px]" style={{ color: "var(--nd-text2)" }}>
-                    按钮、开关和雷达中心光环的颜色
+                    界面主色调
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -836,7 +812,7 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
                 <div>
                   <div className="text-[13px] font-semibold">主窗口比例</div>
                   <div className="text-[12px]" style={{ color: "var(--nd-text2)" }}>
-                    默认竖屏 9:16 固定大小，可切换为自由缩放（设置窗口始终自由）
+                    默认 9:16 固定，可切换为自由调整
                   </div>
                 </div>
                 <div className="nd-segment-box shrink-0">
@@ -866,7 +842,7 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
                 <div>
                   <div className="text-[13px] font-semibold">主窗口位置</div>
                   <div className="text-[12px]" style={{ color: "var(--nd-text2)" }}>
-                    默认固定停靠在屏幕右下角任务栏上方，解锁后可自由拖动
+                    默认停靠右下角，解锁后可自由拖动
                   </div>
                 </div>
                 <div className="nd-segment-box shrink-0">
@@ -892,9 +868,9 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
             <div className="nd-card p-3.5 space-y-3">
               <div className="flex items-center justify-between">
                 <div>
-                  <div className="text-[13px] font-medium">登录 Windows 时自动启动</div>
+                  <div className="text-[13px] font-medium">开机自动启动</div>
                   <div className="text-[11.5px]" style={{ color: "var(--nd-text3)" }}>
-                    写入当前用户启动项，开机静默驻留托盘
+                    登录后自动运行并最小化到托盘
                   </div>
                 </div>
                 <button
@@ -909,9 +885,9 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
 
               <div className="flex items-center justify-between">
                 <div>
-                  <div className="text-[13px] font-medium">启动后自动连接上次网络</div>
+                  <div className="text-[13px] font-medium">启动后自动连接</div>
                   <div className="text-[11.5px]" style={{ color: "var(--nd-text3)" }}>
-                    检测到独立核心就绪后自动拉起组网
+                    打开软件时自动恢复上次组网
                   </div>
                 </div>
                 <button
@@ -926,9 +902,9 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
 
               <div className="flex items-center justify-between">
                 <div>
-                  <div className="text-[13px] font-medium">关闭主窗口时最小化到系统托盘</div>
+                  <div className="text-[13px] font-medium">关闭时最小化到托盘</div>
                   <div className="text-[11.5px]" style={{ color: "var(--nd-text3)" }}>
-                    保持 EasyTier 组网在后台持续在线
+                    关闭主窗口后保持后台在线
                   </div>
                 </div>
                 <button
@@ -957,13 +933,13 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
                   <div className="min-w-0">
                     <div className="text-[13px] font-semibold">
                       {runner.serviceReady
-                        ? "后台免提权服务：已启用（后续无需管理员启动）"
+                        ? "后台服务：已启用"
                         : runner.isAdmin
-                        ? "当前为临时管理员模式（建议安装免提权服务）"
-                        : "后台免提权服务：未安装"}
+                        ? "管理员模式"
+                        : "后台服务：未启用"}
                     </div>
                     <div className="text-[11.5px]" style={{ color: "var(--nd-text3)" }}>
-                      安装系统服务 EtierService 仅需授权一次，之后普通双击启动与开机自启均不再弹 UAC
+                      一次授权，后续启动不再弹出管理员提示
                     </div>
                   </div>
                 </div>
@@ -1042,7 +1018,7 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
             <div className="nd-card p-3.5 space-y-2">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <span className="text-[12.5px] font-semibold flex items-center gap-1.5">
-                  <Terminal size={14} /> easytier-cli 实时诊断查询
+                  <Terminal size={14} /> 实时诊断
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   {[
@@ -1081,7 +1057,7 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
             <div className="nd-card p-3.5 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-[12.5px] font-semibold">
-                  easytier-core 实时日志 ({logs.length})
+                  运行日志 ({logs.length})
                 </span>
                 <div className="flex gap-1.5">
                   <button
@@ -1147,20 +1123,17 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
               <div className="space-y-0.5">
                 <div className="text-[15px] font-bold">Etier</div>
                 <div className="text-[12px]" style={{ color: "var(--nd-text2)" }}>
-                  GUI 外壳版本：v1.0.5
+                  版本：v1.0.5
                 </div>
                 <div className="text-[12px]" style={{ color: "var(--nd-accent)" }}>
-                  EasyTier 核心版本：{coreOverview?.activeVersion || "未安装"}（完全独立托管，支持单独热更新）
+                  核心版本：{coreOverview?.activeVersion || "未安装"}
                 </div>
               </div>
             </div>
 
-            <div className="nd-card p-3.5 text-[12px] leading-relaxed space-y-2" style={{ color: "var(--nd-text2)" }}>
+            <div className="nd-card p-3.5 text-[12px] leading-relaxed" style={{ color: "var(--nd-text2)" }}>
               <p className="m-0">
-                <strong>架构特点：</strong>GUI 客户端仅负责雷达可视化、Windows 11 DWM Mica/Acrylic 透明外观、配置生成与生命周期托管；<code>easytier-core.exe</code> 与 <code>easytier-cli.exe</code> 独立存放在外部用户目录（或同级便携目录），支持在线检查 GitHub Releases 单独热更新、多版本共存一键回滚与离线导入。
-              </p>
-              <p className="m-0">
-                组网核心由开源项目 <strong>EasyTier</strong> 驱动。
+                轻量级 EasyTier 桌面客户端，组网核心由开源项目 <strong>EasyTier</strong> 驱动。
               </p>
             </div>
           </div>

@@ -1265,10 +1265,10 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
             {/* Bottom Smart Hint inside Radar */}
             {!coreOverview?.activeVersion ? (
               <div className={`absolute inset-x-4 ${isNextTheme ? "bottom-3" : "bottom-4"} flex flex-col items-center text-center z-20`}>
-                <div className="text-[12.5px] font-semibold">尚未安装 EasyTier 独立核心</div>
+                <div className="text-[12.5px] font-semibold">尚未安装核心</div>
                 {!isNextTheme && (
                   <div className="text-[12px] mt-0.5" style={{ color: "var(--nd-text3)" }}>
-                    核心不随 GUI 打包，点击前往一键在线下载或导入本地核心
+                    前往核心管理在线下载或离线导入
                   </div>
                 )}
                 <button
@@ -1276,21 +1276,21 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
                   className={`nd-btn-primary ${isNextTheme ? "mt-1.5" : "mt-2.5"}`}
                   style={{ padding: isNextTheme ? "4px 12px" : "6px 14px" }}
                 >
-                  前往下载 ET 核心
+                  下载核心
                 </button>
               </div>
             ) : !runner.running ? (
               isNextTheme ? (
                 <div className="absolute inset-x-4 bottom-3 flex flex-col items-center text-center z-20">
                   <div className="text-[11.5px]" style={{ color: "var(--nd-text3)" }}>
-                    点击上方开关或中心图标加入虚拟组网
+                    点击开关或中心图标加入组网
                   </div>
                 </div>
               ) : (
                 <div className="absolute inset-x-5 bottom-4 flex flex-col items-center text-center z-20">
                   <div className="text-[13px] font-semibold">准备就绪 · {activeProfile?.name}</div>
                   <div className="text-[12px] mt-0.5" style={{ color: "var(--nd-text3)" }}>
-                    点击下方按钮或雷达中心图标加入虚拟组网
+                    点击连接加入组网
                   </div>
                   <button
                     disabled={busy}
@@ -1310,7 +1310,7 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
                 </div>
                 {!isNextTheme && (
                   <div className="text-[11.5px] mt-0.5" style={{ color: "var(--nd-text3)" }}>
-                    其他设备使用相同网络名称与密钥加入后将自动出现在雷达上
+                    等待同网络设备加入
                   </div>
                 )}
               </div>
@@ -1337,10 +1337,10 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
                 </div>
                 <div className="text-[12px] mt-1" style={{ color: "var(--nd-text3)" }}>
                   {!coreOverview?.activeVersion
-                    ? "请先在核心管理中拉取或导入独立核心包"
+                    ? "前往核心管理下载或导入核心"
                     : runner.running
-                    ? "等待对端节点加入当前网络"
-                    : "点击下方按钮立即启动 EasyTier 核心"}
+                    ? "等待同网络设备加入"
+                    : "点击下方按钮立即连接"}
                 </div>
                 {!coreOverview?.activeVersion ? (
                   <button
