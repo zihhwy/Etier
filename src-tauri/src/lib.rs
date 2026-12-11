@@ -528,6 +528,9 @@ pub fn run() {
         .setup(move |app| {
             // Apply Win11 Mica/Acrylic, fixed 9:16 ratio & bottom-right dock before showing main window
             if let Some(win) = app.get_webview_window("main") {
+                if let Some(ic) = app.default_window_icon().cloned() {
+                    let _ = win.set_icon(ic);
+                }
                 let _ = apply_window_backdrop(&win, &initial_backdrop, initial_theme_dark);
                 apply_main_window_layout(&win, &initial_size_mode, initial_lock_position);
                 if !start_minimized {
