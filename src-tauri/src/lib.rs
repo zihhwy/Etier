@@ -77,6 +77,10 @@ fn sanitize_profile_ids(settings: &mut AppSettings) -> bool {
         settings.active_profile_id = settings.profiles[0].id.clone();
         changed = true;
     }
+    if !matches!(settings.backdrop.as_str(), "mica" | "paper" | "next") {
+        settings.backdrop = "mica".to_string();
+        changed = true;
+    }
     changed
 }
 
@@ -137,6 +141,7 @@ fn save_settings(
     let _ = app.emit(
         "appearance-preview",
         serde_json::json!({
+            "backdrop": settings.backdrop,
             "effectiveBackdrop": effective_backdrop,
             "themeMode": settings.theme_mode,
             "accent": settings.accent,
@@ -156,13 +161,19 @@ fn apply_backdrop_all(
     accent: Option<String>,
     hub_icon: Option<String>,
 ) -> serde_json::Value {
-    let mut effective = material.clone();
+    let normalized = match material.as_str() {
+        "paper" => "paper".to_string(),
+        "next" => "next".to_string(),
+        _ => "mica".to_string(),
+    };
+    let mut effective = normalized.clone();
     for label in ["main", "settings"] {
         if let Some(win) = app.get_webview_window(label) {
-            effective = apply_window_backdrop(&win, &material, dark);
+            effective = apply_window_backdrop(&win, &normalized, dark);
         }
     }
     let payload = serde_json::json!({
+        "backdrop": normalized,
         "effectiveBackdrop": effective,
         "themeMode": theme_mode,
         "accent": accent,

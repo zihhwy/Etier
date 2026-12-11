@@ -54,10 +54,7 @@ pub fn is_windows_11() -> bool {
 pub fn apply_window_backdrop(window: &WebviewWindow, material: &str, dark: bool) -> String {
     #[cfg(target_os = "windows")]
     {
-        use window_vibrancy::{
-            apply_acrylic, apply_mica, apply_tabbed, clear_acrylic, clear_blur, clear_mica,
-            clear_tabbed,
-        };
+        use window_vibrancy::{apply_mica, clear_acrylic, clear_blur, clear_mica, clear_tabbed};
         use windows_sys::Win32::Graphics::Dwm::{
             DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE,
             DWMWCP_ROUND,
@@ -103,45 +100,27 @@ pub fn apply_window_backdrop(window: &WebviewWindow, material: &str, dark: bool)
         }
 
         match material {
-            "mica" => {
+            "paper" => "paper".to_string(),
+            "next" => "next".to_string(),
+            _ => {
+                // Default "mica" theme: native Win11 Mica, or clean opaque solid on Win10/Server
                 if win11 && apply_mica(window, Some(dark)).is_ok() {
                     "mica".to_string()
                 } else {
                     "solid".to_string()
                 }
             }
-            "tabbed" => {
-                if win11 && apply_tabbed(window, Some(dark)).is_ok() {
-                    "tabbed".to_string()
-                } else if win11 && apply_mica(window, Some(dark)).is_ok() {
-                    "mica".to_string()
-                } else {
-                    "solid".to_string()
-                }
-            }
-            "acrylic" => {
-                let tint = if dark {
-                    (24, 26, 32, 165)
-                } else {
-                    (250, 250, 252, 155)
-                };
-                if apply_acrylic(window, Some(tint)).is_ok() {
-                    "acrylic".to_string()
-                } else {
-                    "solid".to_string()
-                }
-            }
-            _ => {
-                // "solid" — keep cleared so opaque CSS solid background renders cleanly
-                "solid".to_string()
-            }
         }
     }
 
     #[cfg(not(target_os = "windows"))]
     {
-        let _ = (window, material, dark);
-        "solid".to_string()
+        let _ = (window, dark);
+        match material {
+            "paper" => "paper".to_string(),
+            "next" => "next".to_string(),
+            _ => "solid".to_string(),
+        }
     }
 }
 

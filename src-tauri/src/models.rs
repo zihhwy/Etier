@@ -292,7 +292,7 @@ pub struct AppSettings {
     #[serde(default = "default_theme_mode")]
     pub theme_mode: String, // "system" | "light" | "dark"
     #[serde(default = "default_backdrop")]
-    pub backdrop: String, // "mica" | "tabbed" | "acrylic" | "solid"
+    pub backdrop: String, // "mica" | "paper" | "next"
     #[serde(default = "default_accent")]
     pub accent: String, // "cyan" | "blue" | "indigo" | "teal" | "rose"
     #[serde(default = "default_hub_icon")]

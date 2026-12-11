@@ -106,7 +106,7 @@ export interface NetworkProfile {
 
 export interface AppSettings {
   themeMode: "system" | "light" | "dark";
-  backdrop: "mica" | "tabbed" | "acrylic" | "solid";
+  backdrop: "mica" | "paper" | "next";
   accent: "cyan" | "blue" | "indigo" | "teal" | "rose";
   hubIcon: "auto" | "desktop" | "laptop";
   windowSizeMode: "fixed" | "free";

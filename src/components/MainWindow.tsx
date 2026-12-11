@@ -1,17 +1,21 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
+  Activity,
   ChevronDown,
   Copy,
   Globe,
   Laptop,
+  LayoutGrid,
   Monitor,
+  Network,
   RefreshCw,
   Server,
   Settings,
   ShieldAlert,
+  ShieldCheck,
   Smartphone,
   X,
   Check,
@@ -19,6 +23,14 @@ import {
 } from "lucide-react";
 import { BrandIcon } from "./BrandIcon";
 import { formatNatType } from "../utils/natFormat";
+import {
+  formatBytes,
+  formatRate,
+  getPeerTrafficKey,
+  PeerTrafficStats,
+  TrafficSeriesPoint,
+  TrafficTracker,
+} from "../utils/trafficStats";
 import {
   AppSettings,
   CoreOverview,
@@ -107,6 +119,40 @@ function ListTabIcon({ size = 16 }: { size?: number }) {
   );
 }
 
+/** Compact live SVG area sparkline for the Tech Topology (Next) theme */
+function MiniSparkline({
+  values,
+  stroke,
+  gradId,
+}: {
+  values: number[];
+  stroke: string;
+  gradId: string;
+}) {
+  const w = 132;
+  const h = 30;
+  const maxVal = Math.max(1024, ...values);
+  const pts = values.map((v, i) => {
+    const x = values.length > 1 ? (i / (values.length - 1)) * w : w;
+    const y = h - 3 - Math.min(1, v / maxVal) * (h - 7);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+  const linePath = pts.length ? `M ${pts.join(" L ")}` : `M 0,${h - 3} L ${w},${h - 3}`;
+  const areaPath = `${linePath} L ${w},${h} L 0,${h} Z`;
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-[30px] block overflow-visible">
+      <defs>
+        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={stroke} stopOpacity="0.28" />
+          <stop offset="100%" stopColor={stroke} stopOpacity="0.02" />
+        </linearGradient>
+      </defs>
+      <path d={areaPath} fill={`url(#${gradId})`} />
+      <path d={linePath} fill="none" stroke={stroke} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 function DeviceGlyph({ kind, size = 20 }: { kind: string; size?: number }) {
   if (kind === "phone") return <Smartphone size={size} strokeWidth={1.75} />;
   if (kind === "laptop") return <Laptop size={size} strokeWidth={1.75} />;
@@ -146,6 +192,12 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
   const [busy, setBusy] = useState(false);
   const [installingSvc, setInstallingSvc] = useState(false);
   const [toastError, setToastError] = useState<string>("");
+  const trafficTrackerRef = useRef<TrafficTracker>(new TrafficTracker());
+  const [trafficMap, setTrafficMap] = useState<Record<string, PeerTrafficStats>>({});
+  const [trafficSeries, setTrafficSeries] = useState<TrafficSeriesPoint[]>(() =>
+    trafficTrackerRef.current.getSeries()
+  );
+  const [copiedLocalIp, setCopiedLocalIp] = useState(false);
 
   const [runner, setRunner] = useState<RunnerSnapshot>({
     running: false,
@@ -181,6 +233,10 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
       ]);
       setCoreOverview(ov);
       setRunner(st);
+      if (st.peers?.length) {
+        setTrafficMap(trafficTrackerRef.current.update(st.peers));
+        setTrafficSeries(trafficTrackerRef.current.getSeries());
+      }
     } catch {
       // ignore
     }
@@ -200,6 +256,10 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
 
     const unlistenStatus = listen<RunnerSnapshot>("et-status-update", (e) => {
       setRunner(e.payload);
+      if (e.payload.peers?.length) {
+        setTrafficMap(trafficTrackerRef.current.update(e.payload.peers));
+        setTrafficSeries(trafficTrackerRef.current.getSeries());
+      }
     });
     const unlistenSettings = listen<AppSettings>("settings-updated", () => {
       refreshCoreAndStatus();
@@ -364,9 +424,190 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
     ? "var(--nd-accent)"
     : "var(--nd-text3)";
 
+  const getPeerStats = (peer: PeerNode): PeerTrafficStats => {
+    if (peer.isLocal) {
+      let rxRate = 0;
+      let txRate = 0;
+      let sessionRx = 0;
+      let sessionTx = 0;
+      let historyRx = 0;
+      let historyTx = 0;
+      for (const rp of remotePeers) {
+        const s = trafficMap[getPeerTrafficKey(rp)] ?? trafficTrackerRef.current.getStats(rp);
+        rxRate += s.rxRate;
+        txRate += s.txRate;
+        sessionRx += s.sessionRx;
+        sessionTx += s.sessionTx;
+        historyRx += s.historyRx;
+        historyTx += s.historyTx;
+      }
+      return { rxRate, txRate, sessionRx, sessionTx, historyRx, historyTx };
+    }
+    return trafficMap[getPeerTrafficKey(peer)] ?? trafficTrackerRef.current.getStats(peer);
+  };
+
+  const renderPeerDetailCard = (peer: PeerNode) => {
+    const isP2p = peer.cost.toLowerCase() === "p2p";
+    const stats = getPeerStats(peer);
+    const hasIp = Boolean(peer.ipv4 || peer.cidr);
+    return (
+      <>
+        <div className="flex items-center justify-between gap-1.5">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="text-[12px] font-semibold truncate" title={peer.hostname}>
+              {peer.hostname || "未命名设备"}
+            </span>
+            <span
+              className="px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0"
+              style={{
+                background: peer.isLocal
+                  ? "var(--nd-accent-subtle)"
+                  : isP2p
+                  ? "var(--nd-success-bg)"
+                  : "var(--nd-accent-subtle)",
+                color: peer.isLocal
+                  ? "var(--nd-accent)"
+                  : isP2p
+                  ? "var(--nd-success)"
+                  : "var(--nd-accent)",
+              }}
+            >
+              {peer.isLocal ? "本机" : isP2p ? "P2P" : peer.cost || "中继"}
+            </span>
+          </div>
+          <button
+            onClick={() => setSelectedPeerId(null)}
+            className="bg-transparent border-none cursor-pointer p-0.5 flex items-center shrink-0"
+            style={{ color: "var(--nd-text3)" }}
+            title="关闭"
+          >
+            <X size={12} />
+          </button>
+        </div>
+
+        <div className="flex items-center justify-between text-[11px] font-mono mt-0.5">
+          <span className="truncate" style={{ color: "var(--nd-text)" }}>
+            {peer.ipv4 || peer.cidr || "无虚拟 IP"}
+          </span>
+          {!peer.isLocal && peer.latMs && peer.latMs !== "-" && (
+            <span className="shrink-0" style={{ color: "var(--nd-success)" }}>
+              {Math.round(parseFloat(peer.latMs) || 0)} ms
+            </span>
+          )}
+        </div>
+
+        <div className="text-[10.5px] mt-1.5 space-y-0.5" style={{ color: "var(--nd-text2)" }}>
+          <div className="flex justify-between gap-2">
+            <span className="truncate">协议: {peer.isLocal ? "-" : peer.tunnelProto || "-"}</span>
+            <span className="shrink-0">丢包: {peer.isLocal ? "-" : peer.lossRate || "0%"}</span>
+          </div>
+          <div className="flex justify-between gap-2">
+            <span className="truncate" title={peer.natType || "-"}>
+              NAT: {peer.natType && peer.natType !== "-" ? formatNatType(peer.natType).short : "-"}
+            </span>
+            <span className="shrink-0">
+              {peer.version ? `v${peer.version.split("-")[0]}` : ""}
+            </span>
+          </div>
+        </div>
+
+        {/* Real-time & Historical Traffic Box */}
+        <div
+          className="mt-2 rounded-lg px-2 py-1.5 space-y-1 text-[10.5px] font-mono"
+          style={{
+            background: "var(--nd-card)",
+            border: "1px solid var(--nd-border)",
+          }}
+        >
+          <div className="flex items-center justify-between gap-1">
+            <span className="font-sans text-[10px] shrink-0" style={{ color: "var(--nd-text3)" }}>
+              实时
+            </span>
+            <div className="flex items-center gap-2 min-w-0">
+              <span style={{ color: "var(--nd-success)" }}>↓ {formatRate(stats.rxRate)}</span>
+              <span style={{ color: "var(--nd-accent)" }}>↑ {formatRate(stats.txRate)}</span>
+            </div>
+          </div>
+          <div className="flex items-center justify-between gap-1">
+            <span className="font-sans text-[10px] shrink-0" style={{ color: "var(--nd-text3)" }}>
+              本次
+            </span>
+            <div className="flex items-center gap-2 min-w-0" style={{ color: "var(--nd-text2)" }}>
+              <span>↓ {formatBytes(stats.sessionRx)}</span>
+              <span>↑ {formatBytes(stats.sessionTx)}</span>
+            </div>
+          </div>
+          <div
+            className="flex items-center justify-between gap-1 pt-0.5"
+            style={{ borderTop: "1px solid var(--nd-border)" }}
+          >
+            <div className="flex items-center gap-1 shrink-0">
+              <span className="font-sans text-[10px]" style={{ color: "var(--nd-text3)" }}>
+                历史
+              </span>
+              {!peer.isLocal && (stats.historyRx > 0 || stats.historyTx > 0) && (
+                <button
+                  onClick={() => setTrafficMap(trafficTrackerRef.current.clearPeerHistory(peer))}
+                  className="bg-transparent border-none cursor-pointer p-0 font-sans text-[9.5px] underline"
+                  style={{ color: "var(--nd-text3)" }}
+                  title="清空该设备历史流量记录"
+                >
+                  清零
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-2 min-w-0" style={{ color: "var(--nd-text)" }}>
+              <span>↓ {formatBytes(stats.historyRx)}</span>
+              <span>↑ {formatBytes(stats.historyTx)}</span>
+            </div>
+          </div>
+        </div>
+
+        {hasIp && (
+          <div className={`grid ${peer.isLocal ? "grid-cols-1" : "grid-cols-2"} gap-1.5 mt-2`}>
+            <button
+              onClick={() => handleCopyIp(peer)}
+              className="nd-btn-primary text-[11px]"
+              style={{ padding: "3.5px 0" }}
+            >
+              {copiedId === peer.id ? (
+                <>
+                  <Check size={11} /> 已复制
+                </>
+              ) : (
+                <>
+                  <Copy size={11} /> 复制 IP
+                </>
+              )}
+            </button>
+            {!peer.isLocal && (
+              <button
+                onClick={() => handlePing(peer)}
+                className="nd-btn text-[11px]"
+                style={{ padding: "3.5px 0" }}
+              >
+                {pingResult[peer.id] || "Ping"}
+              </button>
+            )}
+          </div>
+        )}
+      </>
+    );
+  };
+
   const hubKind =
     settings.hubIcon === "laptop" ? "laptop" : settings.hubIcon === "desktop" ? "desktop" : "desktop";
   const dragProps = settings.windowLockPosition === false ? { "data-tauri-drag-region": true } : {};
+  const isNextTheme = settings.backdrop === "next";
+  const isPaperTheme = settings.backdrop === "paper";
+  const latestRatePoint = trafficSeries[trafficSeries.length - 1] ?? { rxRate: 0, txRate: 0 };
+
+  const handleCopyLocalIp = () => {
+    if (!runner.localIpv4) return;
+    navigator.clipboard.writeText(runner.localIpv4).catch(() => {});
+    setCopiedLocalIp(true);
+    setTimeout(() => setCopiedLocalIp(false), 1400);
+  };
 
   return (
     <div
@@ -380,7 +621,7 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
       <header
         {...dragProps}
         className="h-[40px] px-3 flex items-center justify-between shrink-0"
-        style={{ borderBottom: "1px solid var(--nd-border)" }}
+        style={{ borderBottom: isNextTheme ? "none" : "1px solid var(--nd-border)" }}
       >
         <div {...dragProps} className="flex items-center gap-1.5 min-w-0">
           <BrandIcon size={20} className="shrink-0" />
@@ -388,51 +629,76 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
             Etier
           </span>
 
-          {/* Status Pill */}
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              setStatusPopupOpen((v) => !v);
-            }}
-            className="flex items-center gap-1.5 rounded-full px-2 py-[3px] text-[12px] cursor-pointer transition hover:brightness-105 min-w-0"
-            style={{
-              background: "var(--nd-card)",
-              border: "1px solid var(--nd-border)",
-              color: "var(--nd-text)",
-            }}
-          >
-            <span
-              className="w-[7px] h-[7px] rounded-full shrink-0"
-              style={{ background: statusDotColor }}
-            />
-            <span className="truncate max-w-[116px]">{statusText}</span>
-            <ChevronDown size={11} style={{ color: "var(--nd-text3)" }} className="shrink-0" />
-          </button>
+          {isNextTheme ? (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setStatusPopupOpen((v) => !v);
+              }}
+              className="flex items-center gap-1 px-1.5 py-[2px] rounded text-[10.5px] font-semibold tracking-wide cursor-pointer transition"
+              style={{
+                background: "var(--nd-accent-subtle)",
+                color: "var(--nd-accent)",
+                border: "none",
+              }}
+              title="点击切换网络档案"
+            >
+              NEXT
+              <ChevronDown size={10} />
+            </button>
+          ) : (
+            /* Status Pill (Mica & Paper themes) */
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setStatusPopupOpen((v) => !v);
+              }}
+              className="flex items-center gap-1.5 rounded-full px-2 py-[3px] text-[12px] cursor-pointer transition hover:brightness-105 min-w-0"
+              style={{
+                background: "var(--nd-card)",
+                border: isPaperTheme ? "1.5px solid var(--nd-border-strong)" : "1px solid var(--nd-border)",
+                color: "var(--nd-text)",
+              }}
+            >
+              <span
+                className="w-[7px] h-[7px] rounded-full shrink-0"
+                style={{ background: statusDotColor }}
+              />
+              <span className="truncate max-w-[138px]">{statusText}</span>
+              <ChevronDown size={11} style={{ color: "var(--nd-text3)" }} className="shrink-0" />
+            </button>
+          )}
         </div>
 
         {/* Right Controls */}
         <div className="flex items-center gap-0.5 shrink-0">
-          <button
-            onClick={() => handleOpenSettings("network")}
-            title="当前网络配置"
-            className="h-7 px-1.5 rounded-md flex items-center gap-1 text-[12px] cursor-pointer bg-transparent border-none transition"
-            style={{ color: "var(--nd-text2)" }}
-          >
-            <Globe size={13} />
-            <span className="max-w-[54px] truncate">
-              {activeProfile?.networkName || "未配置"}
-            </span>
-          </button>
+          {!isNextTheme && (
+            <button
+              onClick={() => handleOpenSettings("network")}
+              title="当前网络配置"
+              className="h-7 px-1.5 rounded-md flex items-center gap-1 text-[12px] cursor-pointer bg-transparent border-none transition"
+              style={{ color: "var(--nd-text2)" }}
+            >
+              <Globe size={13} />
+              <span className="max-w-[54px] truncate">
+                {activeProfile?.networkName || "未配置"}
+              </span>
+            </button>
+          )}
 
-          <button
-            onClick={() => handleOpenSettings("network")}
-            className="nd-title-btn"
-            title="设置"
-          >
-            <Settings size={14} />
-          </button>
+          {!isNextTheme && (
+            <>
+              <button
+                onClick={() => handleOpenSettings("network")}
+                className="nd-title-btn"
+                title="设置"
+              >
+                <Settings size={14} />
+              </button>
 
-          <div className="w-px h-3.5 mx-1" style={{ background: "var(--nd-border)" }} />
+              <div className="w-px h-3.5 mx-1" style={{ background: "var(--nd-border)" }} />
+            </>
+          )}
 
           <button
             onClick={handleCloseWindow}
@@ -612,18 +878,96 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
         </div>
       )}
 
-      {/* 3. CLEAN DEVICE-ONLY MAIN STAGE */}
-      <main className="flex-1 px-4 py-3 flex flex-col gap-3 min-h-0">
-        {/* Stage Header + Radar / List Segmented Toggle */}
+      {/* 3. MAIN STAGE */}
+      <main className={`flex-1 px-3.5 ${isNextTheme ? "py-1.5 gap-2.5" : "py-3 gap-3"} flex flex-col min-h-0`}>
+        {/* NEXT THEME: TOP CONNECTION HERO CARD */}
+        {isNextTheme && (
+          <div className="nd-card p-3 shrink-0 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div
+                  className="w-9 h-9 rounded-full flex items-center justify-center shrink-0"
+                  style={{
+                    background: runner.running ? "var(--nd-success-bg)" : "var(--nd-accent-subtle)",
+                    color: runner.running ? "var(--nd-success)" : "var(--nd-text3)",
+                  }}
+                >
+                  <ShieldCheck size={18} />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[13.5px] font-bold leading-tight truncate">
+                    {runner.starting
+                      ? "正在连接..."
+                      : runner.running
+                      ? "组网已连接"
+                      : !coreOverview?.activeVersion
+                      ? "尚未安装核心"
+                      : "组网未连接"}
+                  </div>
+                  <div className="text-[11px] truncate mt-0.5" style={{ color: "var(--nd-text3)" }}>
+                    {activeProfile?.networkName || "未配置"} · {activeProfile?.networkSecret ? "私有网络" : "开放网络"}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={busy}
+                data-checked={runner.running}
+                onClick={() => handleToggleConnect()}
+                className="nd-toggle"
+                style={
+                  runner.running
+                    ? { background: "var(--nd-success)", borderColor: "var(--nd-success)" }
+                    : undefined
+                }
+                title={runner.running ? "断开组网" : "连接组网"}
+              />
+            </div>
+
+            <div
+              className="pt-2 flex items-center justify-between gap-2"
+              style={{ borderTop: "1px solid var(--nd-border)" }}
+            >
+              <div className="min-w-0">
+                <div className="text-[10.5px]" style={{ color: "var(--nd-text3)" }}>
+                  虚拟 IP
+                </div>
+                <div className="text-[16px] font-bold font-mono tracking-tight truncate">
+                  {runner.localIpv4 || (runner.running ? "分配中..." : "--.--.--.--")}
+                </div>
+              </div>
+              <button
+                onClick={handleCopyLocalIp}
+                disabled={!runner.localIpv4}
+                className="nd-btn h-7 px-2"
+                title="复制本机虚拟 IP"
+              >
+                {copiedLocalIp ? <Check size={13} /> : <Copy size={13} />}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Stage Header + Radar / List Segmented Toggle (Next uses bottom nav tabs instead) */}
         <div className="flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
-            <h2 className="text-[14px] font-semibold m-0">组网设备</h2>
+            <h2 className="text-[13.5px] font-semibold m-0">
+              {isNextTheme ? (view === "radar" ? "网络拓扑" : "在线设备") : "组网设备"}
+            </h2>
             {runner.running && (
               <span
-                className="text-[11px] px-1.5 py-0.5 rounded-full font-medium"
+                className="text-[11px] px-2 py-0.5 rounded-full font-semibold"
                 style={{
-                  background: "var(--nd-accent-subtle)",
-                  color: "var(--nd-accent)",
+                  background: isNextTheme
+                    ? "var(--nd-success-bg)"
+                    : isPaperTheme
+                    ? "rgba(132, 182, 244, 0.28)"
+                    : "var(--nd-accent-subtle)",
+                  color: isNextTheme
+                    ? "var(--nd-success)"
+                    : isPaperTheme
+                    ? "var(--nd-text)"
+                    : "var(--nd-accent)",
                 }}
               >
                 {remotePeers.length} 在线
@@ -631,35 +975,49 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
             )}
           </div>
 
-          <div className="nd-segment-box">
-            <button
-              onClick={() => setView("radar")}
-              data-active={view === "radar"}
-              className="nd-segment"
-            >
-              <RadarTabIcon size={16} />
-              雷达
-            </button>
-            <button
-              onClick={() => setView("list")}
-              data-active={view === "list"}
-              className="nd-segment"
-            >
-              <ListTabIcon size={16} />
-              列表
-            </button>
-          </div>
+          {!isNextTheme && (
+            <div className="nd-segment-box">
+              <button
+                onClick={() => setView("radar")}
+                data-active={view === "radar"}
+                className="nd-segment"
+              >
+                <RadarTabIcon size={16} />
+                雷达
+              </button>
+              <button
+                onClick={() => setView("list")}
+                data-active={view === "list"}
+                className="nd-segment"
+              >
+                <ListTabIcon size={16} />
+                列表
+              </button>
+            </div>
+          )}
         </div>
 
-        {/* RADAR VIEW */}
+        {/* RADAR / TOPOLOGY VIEW */}
         {view === "radar" ? (
           <div
-            className="relative rounded-xl overflow-hidden flex-1"
+            className={`relative overflow-hidden flex-1 ${isPaperTheme ? "rounded-2xl" : isNextTheme ? "rounded-2xl" : "rounded-xl"}`}
             style={{
               background: "var(--nd-radar-bg)",
-              border: "1px solid var(--nd-border)",
+              border: isPaperTheme ? "1.5px solid var(--nd-border)" : "1px solid var(--nd-border)",
+              boxShadow: isPaperTheme || isNextTheme ? "0 4px 14px rgba(15, 23, 42, 0.05)" : undefined,
             }}
           >
+            {/* PAPER THEME: Cozy pastel sky-blue organic halo wash behind center */}
+            {isPaperTheme && (
+              <div
+                className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[176px] h-[168px] pointer-events-none"
+                style={{
+                  background: "var(--nd-paper-blob)",
+                  borderRadius: "46% 54% 52% 48% / 48% 45% 55% 52%",
+                }}
+              />
+            )}
+
             {/* Concentric Radar Rings */}
             <svg
               className="absolute inset-0 w-full h-full pointer-events-none"
@@ -672,7 +1030,7 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
                 r="62"
                 fill="none"
                 stroke="currentColor"
-                strokeOpacity="0.1"
+                strokeOpacity={isNextTheme ? "0.07" : "0.1"}
                 strokeWidth="1"
                 vectorEffect="non-scaling-stroke"
               />
@@ -682,7 +1040,7 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
                 r="116"
                 fill="none"
                 stroke="currentColor"
-                strokeOpacity="0.08"
+                strokeOpacity={isNextTheme ? "0.055" : "0.08"}
                 strokeWidth="1"
                 vectorEffect="non-scaling-stroke"
               />
@@ -692,12 +1050,49 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
                 r="166"
                 fill="none"
                 stroke="currentColor"
-                strokeOpacity="0.06"
+                strokeOpacity={isNextTheme ? "0.04" : "0.06"}
                 strokeWidth="1"
                 strokeDasharray="4 4"
                 vectorEffect="non-scaling-stroke"
               />
             </svg>
+
+            {/* NEXT THEME: Dynamic SVG Topology Connection Lines (Green P2P / Amber Relay) */}
+            {isNextTheme && remotePeers.length > 0 && (
+              <svg
+                className="absolute inset-0 w-full h-full pointer-events-none"
+                viewBox="0 0 100 100"
+                preserveAspectRatio="none"
+              >
+                {remotePeers.map((peer, idx) => {
+                  const pos = radarPositions[idx];
+                  const isP2p = peer.cost.toLowerCase() === "p2p";
+                  const strokeCol = isP2p
+                    ? isDark
+                      ? "#34D399"
+                      : "#16A34A"
+                    : "#F59E0B";
+                  const mx = (50 + pos.leftPct) / 2;
+                  const my = (50 + pos.topPct) / 2;
+                  return (
+                    <g key={peer.id || idx}>
+                      <line
+                        x1="50"
+                        y1="50"
+                        x2={pos.leftPct}
+                        y2={pos.topPct}
+                        stroke={strokeCol}
+                        strokeOpacity="0.65"
+                        strokeWidth="1.5"
+                        strokeDasharray={isP2p ? "3 2" : "2 3"}
+                        vectorEffect="non-scaling-stroke"
+                      />
+                      <circle cx={mx} cy={my} r="0.9" fill={strokeCol} />
+                    </g>
+                  );
+                })}
+              </svg>
+            )}
 
             {/* Center Hub (Local Machine) */}
             <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center z-10">
@@ -710,28 +1105,41 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
                 title={runner.running ? "点击断开组网" : "点击连接组网"}
                 className="relative flex items-center justify-center w-16 h-16 bg-transparent border-none cursor-pointer p-0 transition-transform hover:scale-105"
               >
-                {runner.running && (
+                {runner.running && !isPaperTheme && (
                   <div
-                    className="absolute -inset-2 rounded-full breath-halo pointer-events-none"
+                    className={`absolute -inset-2 ${isNextTheme ? "rounded-2xl" : "rounded-full"} breath-halo pointer-events-none`}
                     style={{ background: "var(--nd-accent-subtle)" }}
                   />
                 )}
                 <div
-                  className="relative w-14 h-14 rounded-full flex items-center justify-center transition"
+                  className={`relative ${isNextTheme ? "w-12 h-12 rounded-2xl" : "w-14 h-14 rounded-full"} flex items-center justify-center transition`}
                   style={{
-                    background: runner.running ? "var(--nd-accent-subtle)" : "var(--nd-card)",
-                    border: `2px solid ${runner.running ? "var(--nd-accent)" : "var(--nd-border-strong)"}`,
-                    color: runner.running ? "var(--nd-accent)" : "var(--nd-text2)",
+                    background: isPaperTheme
+                      ? "var(--nd-card)"
+                      : runner.running
+                      ? "var(--nd-accent-subtle)"
+                      : "var(--nd-card)",
+                    border: isPaperTheme
+                      ? `2px solid var(--nd-paper-ink)`
+                      : `2px solid ${runner.running ? "var(--nd-accent)" : "var(--nd-border-strong)"}`,
+                    color: isPaperTheme
+                      ? "var(--nd-text)"
+                      : runner.running
+                      ? "var(--nd-accent)"
+                      : "var(--nd-text2)",
+                    boxShadow: isNextTheme && runner.running ? "0 0 0 6px var(--nd-accent-subtle)" : undefined,
                   }}
                 >
-                  <DeviceGlyph kind={hubKind} size={24} />
+                  <DeviceGlyph kind={hubKind} size={isNextTheme ? 21 : 24} />
                 </div>
               </button>
-              <div className="text-[12px] font-semibold mt-1">
+              <div className="text-[12px] font-semibold mt-0.5">
                 {runner.localHostname || activeProfile?.hostname || "本机"}
               </div>
-              <div className="text-[11px] font-mono" style={{ color: "var(--nd-text3)" }}>
-                {runner.localIpv4 || (runner.running ? "获取 IP 中..." : "点击中心图标连接")}
+              <div className="text-[10.5px] font-mono" style={{ color: "var(--nd-text3)" }}>
+                {isNextTheme
+                  ? "LOCALHOST"
+                  : runner.localIpv4 || (runner.running ? "获取 IP 中..." : "点击中心图标连接")}
               </div>
             </div>
 
@@ -753,81 +1161,6 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
                     zIndex: isSelected ? 30 : 15,
                   }}
                 >
-                  {/* Popover Detail Bubble */}
-                  {isSelected && (
-                    <div
-                      onClick={(e) => e.stopPropagation()}
-                      className={`absolute left-1/2 -translate-x-1/2 w-[178px] rounded-xl p-2.5 z-30 ${
-                        pos.isTopHalf ? "top-[84px]" : "bottom-[84px]"
-                      }`}
-                      style={{
-                        background: "var(--nd-dialog)",
-                        border: "1.5px solid var(--nd-accent)",
-                        boxShadow: "0 10px 26px rgba(0,0,0,0.22)",
-                      }}
-                    >
-                      <div className="flex items-center justify-between text-[11px] font-semibold">
-                        <span className="font-mono truncate">
-                          {peer.ipv4 || peer.cidr || "无虚拟 IP"}
-                        </span>
-                        <span
-                          className="px-1.5 py-0.5 rounded text-[10px] shrink-0"
-                          style={{
-                            background: isP2p ? "var(--nd-success-bg)" : "var(--nd-accent-subtle)",
-                            color: isP2p ? "var(--nd-success)" : "var(--nd-accent)",
-                          }}
-                        >
-                          {isP2p ? "P2P" : peer.cost || "中继"}
-                        </span>
-                      </div>
-
-                      <div
-                        className="text-[10.5px] mt-1 space-y-0.5"
-                        style={{ color: "var(--nd-text2)" }}
-                      >
-                        <div className="flex justify-between">
-                          <span>协议: {peer.tunnelProto || "-"}</span>
-                          <span>丢包: {peer.lossRate || "0%"}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span>↓ {peer.rxBytes || "0 B"}</span>
-                          <span>↑ {peer.txBytes || "0 B"}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span title={peer.natType || "-"}>
-                            NAT: {peer.natType && peer.natType !== "-" ? formatNatType(peer.natType).short : "-"}
-                          </span>
-                          <span>{peer.version ? `v${peer.version.split("-")[0]}` : ""}</span>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-1.5 mt-2">
-                        <button
-                          onClick={() => handleCopyIp(peer)}
-                          className="nd-btn-primary text-[11px]"
-                          style={{ padding: "3px 0" }}
-                        >
-                          {copiedId === peer.id ? (
-                            <>
-                              <Check size={11} /> 已复制
-                            </>
-                          ) : (
-                            <>
-                              <Copy size={11} /> 复制 IP
-                            </>
-                          )}
-                        </button>
-                        <button
-                          onClick={() => handlePing(peer)}
-                          className="nd-btn text-[11px]"
-                          style={{ padding: "3px 0" }}
-                        >
-                          {pingResult[peer.id] || "Ping"}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
                   {/* Peer Circle Node */}
                   <button
                     onClick={(e) => {
@@ -858,22 +1191,27 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
                         </svg>
                       )}
                       <div
-                        className="relative w-[50px] h-[50px] rounded-full flex items-center justify-center"
+                        className={`relative ${isNextTheme ? "w-[42px] h-[42px] rounded-xl" : "w-[50px] h-[50px] rounded-full"} flex items-center justify-center`}
                         style={{
-                          background: "var(--nd-card-hover)",
+                          background: isPaperTheme || isNextTheme ? "var(--nd-card)" : "var(--nd-card-hover)",
                           border: isConnecting
                             ? "none"
-                            : `2.2px solid ${
+                            : isPaperTheme
+                            ? `1.8px solid ${isSelected ? "var(--nd-accent)" : "var(--nd-paper-ink)"}`
+                            : `2px solid ${
                                 isSelected
                                   ? "var(--nd-accent)"
                                   : isP2p
                                   ? "var(--nd-success)"
+                                  : isNextTheme
+                                  ? "#F59E0B"
                                   : "var(--nd-border-strong)"
                               }`,
                           color: "var(--nd-text)",
+                          boxShadow: isPaperTheme ? "0 3px 10px rgba(15,23,42,0.08)" : undefined,
                         }}
                       >
-                        <DeviceGlyph kind={kind} size={20} />
+                        <DeviceGlyph kind={kind} size={isNextTheme ? 18 : 20} />
                       </div>
                     </div>
                     <div
@@ -903,6 +1241,33 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
                 </div>
               );
             })}
+
+            {/* Selected Peer Popover Detail Bubble (clamped inside radar bounds so edges never clip) */}
+            {(() => {
+              if (!selectedPeerId) return null;
+              const selIdx = remotePeers.findIndex((p) => p.id === selectedPeerId);
+              if (selIdx < 0) return null;
+              const peer = remotePeers[selIdx];
+              const pos = radarPositions[selIdx];
+              const placeBelow = pos.topPct < 48;
+              return (
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="absolute w-[228px] rounded-xl p-2.5 z-30"
+                  style={{
+                    left: `clamp(8px, calc(${pos.leftPct}% - 114px), calc(100% - 236px))`,
+                    ...(placeBelow
+                      ? { top: `clamp(8px, calc(${pos.topPct}% + 46px), calc(100% - 224px))` }
+                      : { bottom: `clamp(8px, calc(${100 - pos.topPct}% + 46px), calc(100% - 224px))` }),
+                    background: "var(--nd-dialog)",
+                    border: "1.5px solid var(--nd-accent)",
+                    boxShadow: "0 12px 28px rgba(0,0,0,0.24)",
+                  }}
+                >
+                  {renderPeerDetailCard(peer)}
+                </div>
+              );
+            })()}
 
             {/* Bottom Smart Hint inside Radar */}
             {!coreOverview?.activeVersion ? (
@@ -948,13 +1313,14 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
           </div>
         ) : (
           /* LIST VIEW */
-          <div
-            className="rounded-xl p-2.5 space-y-2 overflow-y-auto thin-scroll flex-1"
-            style={{
-              background: "var(--nd-radar-bg)",
-              border: "1px solid var(--nd-border)",
-            }}
-          >
+          <div className="relative flex-1 min-h-0 flex flex-col">
+            <div
+              className="rounded-xl p-2.5 space-y-2 overflow-y-auto thin-scroll flex-1"
+              style={{
+                background: "var(--nd-radar-bg)",
+                border: "1px solid var(--nd-border)",
+              }}
+            >
             {runner.peers.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-center px-6">
                 <div className="text-[13px] font-semibold">
@@ -998,7 +1364,7 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
                     key={peer.id || idx}
                     onClick={(e) => {
                       e.stopPropagation();
-                      setSelectedPeerId(peer.id);
+                      setSelectedPeerId((cur) => (cur === peer.id ? null : peer.id));
                     }}
                     className="flex items-center justify-between p-2.5 rounded-lg cursor-pointer transition"
                     style={{
@@ -1074,13 +1440,128 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
                 );
               })
             )}
+            </div>
+
+            {/* Unified Peer Detail Popover inside List View */}
+            {(() => {
+              if (!selectedPeerId) return null;
+              const peer = runner.peers.find((p) => p.id === selectedPeerId);
+              if (!peer) return null;
+              return (
+                <div
+                  onClick={() => setSelectedPeerId(null)}
+                  className="absolute inset-0 z-30 rounded-xl flex items-center justify-center p-3"
+                  style={{ background: "rgba(0, 0, 0, 0.14)" }}
+                >
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="w-[244px] max-w-full rounded-xl p-3"
+                    style={{
+                      background: "var(--nd-dialog)",
+                      border: "1.5px solid var(--nd-accent)",
+                      boxShadow: "0 14px 32px rgba(0,0,0,0.26)",
+                    }}
+                  >
+                    {renderPeerDetailCard(peer)}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
+        )}
+
+        {/* NEXT THEME: REAL-TIME NETWORK TRAFFIC DUAL SPARKLINE CARD */}
+        {isNextTheme && (
+          <>
+            <div className="nd-card px-3 py-2 shrink-0">
+              <div className="flex items-center justify-between text-[11px] mb-1">
+                <span className="font-semibold" style={{ color: "var(--nd-text2)" }}>
+                  实时网络流量
+                </span>
+                <span style={{ color: "var(--nd-text3)" }}>最近 60 秒</span>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <div className="text-[12px] font-bold font-mono mb-0.5" style={{ color: "var(--nd-text)" }}>
+                    <span style={{ color: "var(--nd-accent)" }}>↓</span>{" "}
+                    {formatRate(latestRatePoint.rxRate)}
+                  </div>
+                  <MiniSparkline
+                    values={trafficSeries.map((p) => p.rxRate)}
+                    stroke={isDark ? "#38BDF8" : "#2563EB"}
+                    gradId="nextRxGrad"
+                  />
+                </div>
+                <div>
+                  <div className="text-[12px] font-bold font-mono mb-0.5" style={{ color: "var(--nd-text)" }}>
+                    <span style={{ color: "var(--nd-success)" }}>↑</span>{" "}
+                    {formatRate(latestRatePoint.txRate)}
+                  </div>
+                  <MiniSparkline
+                    values={trafficSeries.map((p) => p.txRate)}
+                    stroke={isDark ? "#34D399" : "#16A34A"}
+                    gradId="nextTxGrad"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* NEXT THEME: 4-TAB BOTTOM NAVIGATION BAR (概览 / 设备 / 监控 / 设置) */}
+            <nav className="nd-card p-1 grid grid-cols-4 gap-1 shrink-0">
+              <button
+                onClick={() => setView("radar")}
+                className="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg border-none cursor-pointer transition text-[11px]"
+                style={{
+                  background: view === "radar" ? "var(--nd-accent-subtle)" : "transparent",
+                  color: view === "radar" ? "var(--nd-accent)" : "var(--nd-text2)",
+                  fontWeight: view === "radar" ? 600 : 400,
+                }}
+              >
+                <LayoutGrid size={15} />
+                <span>概览</span>
+              </button>
+              <button
+                onClick={() => setView("list")}
+                className="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg border-none cursor-pointer transition text-[11px]"
+                style={{
+                  background: view === "list" ? "var(--nd-accent-subtle)" : "transparent",
+                  color: view === "list" ? "var(--nd-accent)" : "var(--nd-text2)",
+                  fontWeight: view === "list" ? 600 : 400,
+                }}
+              >
+                <Network size={15} />
+                <span>设备</span>
+              </button>
+              <button
+                onClick={() => handleOpenSettings("logs")}
+                className="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg border-none cursor-pointer transition text-[11px]"
+                style={{
+                  background: "transparent",
+                  color: "var(--nd-text2)",
+                }}
+              >
+                <Activity size={15} />
+                <span>监控</span>
+              </button>
+              <button
+                onClick={() => handleOpenSettings("network")}
+                className="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg border-none cursor-pointer transition text-[11px]"
+                style={{
+                  background: "transparent",
+                  color: "var(--nd-text2)",
+                }}
+              >
+                <Settings size={15} />
+                <span>设置</span>
+              </button>
+            </nav>
+          </>
         )}
       </main>
 
-      {/* 4. COMPACT FOOTER (40px) */}
+      {/* 4. COMPACT FOOTER (38px) */}
       <footer
-        className="h-[40px] px-4 flex items-center justify-between shrink-0 text-[12px]"
+        className="h-[38px] px-4 flex items-center justify-between shrink-0 text-[12px]"
         style={{ borderTop: "1px solid var(--nd-border)" }}
       >
         <div className="flex items-center gap-1.5 min-w-0" style={{ color: "var(--nd-text2)" }}>
@@ -1089,13 +1570,26 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
             className={runner.starting ? "animate-spin shrink-0" : "shrink-0"}
           />
           <span className="truncate">
-            核心:{" "}
+            {isNextTheme ? "EasyTier Core " : "核心: "}
             <strong style={{ color: "var(--nd-text)" }}>
               {coreOverview?.activeVersion || "未安装"}
             </strong>
-            {coreOverview?.portableMode ? " (便携)" : " (独立)"}
+            {!isNextTheme && (coreOverview?.portableMode ? " (便携)" : " (独立)")}
           </span>
         </div>
+
+        {isNextTheme && (
+          <div
+            className="flex items-center gap-1.5 text-[11.5px] font-medium shrink-0"
+            style={{ color: runner.running ? "var(--nd-success)" : "var(--nd-text3)" }}
+          >
+            <span
+              className="w-[6px] h-[6px] rounded-full"
+              style={{ background: runner.running ? "var(--nd-success)" : "var(--nd-text3)" }}
+            />
+            {runner.running ? "正常运行" : "未运行"}
+          </div>
+        )}
       </footer>
     </div>
   );

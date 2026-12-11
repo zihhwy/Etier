@@ -47,13 +47,9 @@ html.dark {
   --nd-error-bg: rgba(255, 153, 164, 0.16);
 }
 
-/* Backdrop mode overrides: transparent lets native Win11 DWM Mica / Tabbed / Acrylic shine through */
+/* Backdrop / Theme mode overrides */
 html[data-backdrop="mica"],
-html[data-backdrop="mica"] body,
-html[data-backdrop="tabbed"],
-html[data-backdrop="tabbed"] body,
-html[data-backdrop="acrylic"],
-html[data-backdrop="acrylic"] body {
+html[data-backdrop="mica"] body {
   background: transparent;
 }
 
@@ -61,6 +57,163 @@ html[data-backdrop="solid"],
 html[data-backdrop="solid"] body,
 html[data-backdrop="solid"] #root {
   background: var(--nd-solid-bg);
+}
+
+/* ============================================================================
+   THEME 2: PAPER (Stationery Dot-Grid + Crisp Ink Outlines + Soft Pastel Blue)
+   ============================================================================ */
+html[data-backdrop="paper"] {
+  --nd-solid-bg: #F7F8FA;
+  --nd-card: #FFFFFF;
+  --nd-card-hover: #F2F7FF;
+  --nd-dialog: #FFFFFF;
+  --nd-radar-bg: #FFFFFF;
+  --nd-border: rgba(24, 24, 27, 0.11);
+  --nd-border-strong: rgba(24, 24, 27, 0.28);
+  --nd-text: #14161A;
+  --nd-text2: #4B5563;
+  --nd-text3: #6B7280;
+  --nd-paper-ink: #18181B;
+  --nd-paper-blob: rgba(132, 182, 244, 0.28);
+}
+
+html.dark[data-backdrop="paper"] {
+  --nd-solid-bg: #15171C;
+  --nd-card: #1F222A;
+  --nd-card-hover: #262B36;
+  --nd-dialog: #1E2129;
+  --nd-radar-bg: #1B1E25;
+  --nd-border: rgba(255, 255, 255, 0.11);
+  --nd-border-strong: rgba(255, 255, 255, 0.24);
+  --nd-text: #F8FAFC;
+  --nd-text2: #CBD5E1;
+  --nd-text3: #94A3B8;
+  --nd-paper-ink: #E2EEFF;
+  --nd-paper-blob: rgba(124, 196, 250, 0.16);
+}
+
+html[data-backdrop="paper"],
+html[data-backdrop="paper"] body,
+html[data-backdrop="paper"] #root {
+  background-color: var(--nd-solid-bg);
+  background-image: radial-gradient(rgba(24, 24, 27, 0.11) 1px, transparent 1px);
+  background-size: 14px 14px;
+}
+
+html.dark[data-backdrop="paper"],
+html.dark[data-backdrop="paper"] body,
+html.dark[data-backdrop="paper"] #root {
+  background-color: var(--nd-solid-bg);
+  background-image: radial-gradient(rgba(255, 255, 255, 0.075) 1px, transparent 1px);
+  background-size: 14px 14px;
+}
+
+html[data-backdrop="paper"] .nd-card {
+  border-radius: 16px;
+  border: 1.5px solid var(--nd-border);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+}
+
+html.dark[data-backdrop="paper"] .nd-card {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+}
+
+html[data-backdrop="paper"] .nd-btn {
+  border-radius: 9999px;
+  border: 1.5px solid var(--nd-border-strong);
+}
+
+html[data-backdrop="paper"] .nd-btn-primary {
+  border-radius: 9999px;
+  background: var(--nd-paper-ink);
+  color: #FFFFFF;
+  box-shadow: 0 3px 10px rgba(24, 24, 27, 0.16);
+}
+
+html.dark[data-backdrop="paper"] .nd-btn-primary {
+  background: var(--nd-paper-ink);
+  color: #0F172A;
+}
+
+html[data-backdrop="paper"] .nd-segment-box {
+  border-radius: 9999px;
+  border: 1.5px solid var(--nd-border);
+  background: var(--nd-card);
+  padding: 2.5px;
+}
+
+html[data-backdrop="paper"] .nd-segment {
+  border-radius: 9999px;
+}
+
+html[data-backdrop="paper"] .nd-segment[data-active="true"] {
+  background: var(--nd-paper-ink);
+  color: #FFFFFF;
+}
+
+html.dark[data-backdrop="paper"] .nd-segment[data-active="true"] {
+  background: var(--nd-paper-ink);
+  color: #0F172A;
+}
+
+html[data-backdrop="paper"] .nd-input,
+html[data-backdrop="paper"] .nd-select {
+  border-radius: 12px;
+  border-width: 1.5px;
+}
+
+/* ============================================================================
+   THEME 3: NEXT (Fluent 2 + Tech Topology + Linear Dark)
+   ============================================================================ */
+html[data-backdrop="next"] {
+  --nd-solid-bg: #F3F6FA;
+  --nd-card: #FFFFFF;
+  --nd-card-hover: #F8FAFC;
+  --nd-dialog: #FFFFFF;
+  --nd-radar-bg: #FFFFFF;
+  --nd-border: rgba(15, 23, 42, 0.08);
+  --nd-border-strong: rgba(15, 23, 42, 0.15);
+  --nd-text: #0F172A;
+  --nd-text2: #475569;
+  --nd-text3: #64748B;
+  --nd-success: #16A34A;
+  --nd-success-bg: rgba(22, 163, 74, 0.12);
+}
+
+html.dark[data-backdrop="next"] {
+  --nd-solid-bg: #0D1117;
+  --nd-card: #161B22;
+  --nd-card-hover: #1C232D;
+  --nd-dialog: #161B22;
+  --nd-radar-bg: #121720;
+  --nd-border: rgba(240, 246, 252, 0.09);
+  --nd-border-strong: rgba(240, 246, 252, 0.18);
+  --nd-text: #F0F6FC;
+  --nd-text2: #B1BAC4;
+  --nd-text3: #8B949E;
+  --nd-success: #34D399;
+  --nd-success-bg: rgba(52, 211, 153, 0.14);
+}
+
+html[data-backdrop="next"],
+html[data-backdrop="next"] body,
+html[data-backdrop="next"] #root {
+  background: linear-gradient(180deg, #F6F8FC 0%, #EEF3F9 100%);
+}
+
+html.dark[data-backdrop="next"],
+html.dark[data-backdrop="next"] body,
+html.dark[data-backdrop="next"] #root {
+  background: radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.08), transparent 55%), #0D1117;
+}
+
+html[data-backdrop="next"] .nd-card {
+  border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+}
+
+html.dark[data-backdrop="next"] .nd-card {
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
 }
 
 /* On Windows 10 / Windows Server (build < 22000), render a clean 1px outer border without thick DWM shadow insets */

@@ -334,7 +334,7 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
         {[
           { id: "network", label: "网络与节点" },
           { id: "core", label: "核心管理" },
-          { id: "general", label: "常规与透明主题" },
+          { id: "general", label: "常规与外观" },
           { id: "logs", label: "日志与诊断" },
           { id: "about", label: "关于" },
         ].map((item) => (
@@ -722,21 +722,20 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
         {/* TAB 3: GENERAL & WIN11 TRANSPARENCY THEME */}
         {tab === "general" && (
           <div className="space-y-3">
-            {/* Win11 Backdrop Transparency Card */}
+            {/* Theme Style & Appearance Card */}
             <div className="nd-card p-3.5 space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <div className="text-[13px] font-semibold">Windows 11 透明材质</div>
+                  <div className="text-[13px] font-semibold">主题风格</div>
                   <div className="text-[12px]" style={{ color: "var(--nd-text2)" }}>
-                    原生调用 DWM 云母 / 亚克力毛玻璃透视桌面壁纸
+                    原生 Mica 透明、手账点阵纸感与科技拓扑三种界面主题
                   </div>
                 </div>
                 <div className="nd-segment-box shrink-0">
                   {[
                     { id: "mica", label: "Mica" },
-                    { id: "tabbed", label: "Mica Alt" },
-                    { id: "acrylic", label: "亚克力" },
-                    { id: "solid", label: "纯色" },
+                    { id: "paper", label: "手账纸感" },
+                    { id: "next", label: "科技拓扑" },
                   ].map((m) => (
                     <button
                       key={m.id}

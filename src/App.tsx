@@ -131,6 +131,7 @@ export const App: React.FC = () => {
     });
 
     const unlistenAppearance = listen<{
+      backdrop?: AppSettings["backdrop"];
       effectiveBackdrop?: string;
       themeMode?: AppSettings["themeMode"];
       accent?: AppSettings["accent"];
@@ -141,6 +142,7 @@ export const App: React.FC = () => {
       setSettings((cur) => {
         const next: AppSettings = {
           ...cur,
+          backdrop: p.backdrop ?? cur.backdrop,
           themeMode: p.themeMode ?? cur.themeMode,
           accent: p.accent ?? cur.accent,
           hubIcon: p.hubIcon ?? cur.hubIcon,
