@@ -249,6 +249,10 @@ async fn open_settings_window(
         .build()
         .map_err(|e| e.to_string())?;
 
+    if let Some(ic) = app.default_window_icon().cloned() {
+        let _ = win.set_icon(ic);
+    }
+
     let _ = apply_window_backdrop(&win, &settings.backdrop, dark);
     Ok(())
 }
