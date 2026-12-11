@@ -6,7 +6,6 @@ import {
   Activity,
   ChevronDown,
   Copy,
-  Globe,
   Laptop,
   LayoutGrid,
   Monitor,
@@ -673,20 +672,6 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
         {/* Right Controls */}
         <div className="flex items-center gap-0.5 shrink-0">
           {!isNextTheme && (
-            <button
-              onClick={() => handleOpenSettings("network")}
-              title="当前网络配置"
-              className="h-7 px-1.5 rounded-md flex items-center gap-1 text-[12px] cursor-pointer bg-transparent border-none transition"
-              style={{ color: "var(--nd-text2)" }}
-            >
-              <Globe size={13} />
-              <span className="max-w-[54px] truncate">
-                {activeProfile?.networkName || "未配置"}
-              </span>
-            </button>
-          )}
-
-          {!isNextTheme && (
             <>
               <button
                 onClick={() => handleOpenSettings("network")}
@@ -825,7 +810,7 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
         >
           <span className="flex items-center gap-1.5 truncate">
             <ShieldAlert size={13} className="shrink-0" />
-            虚拟网卡需权限（一次授权免弹窗）
+            虚拟网卡需权限
           </span>
           <div className="flex items-center gap-1 shrink-0">
             <button
@@ -879,7 +864,7 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
       )}
 
       {/* 3. MAIN STAGE */}
-      <main className={`flex-1 px-3.5 ${isNextTheme ? "py-1.5 gap-2.5" : "py-3 gap-3"} flex flex-col min-h-0`}>
+      <main className={`flex-1 px-3.5 ${isNextTheme ? "pt-1.5 pb-2.5 gap-2" : "py-3 gap-3"} flex flex-col min-h-0`}>
         {/* NEXT THEME: TOP CONNECTION HERO CARD */}
         {isNextTheme && (
           <div className="nd-card p-3 shrink-0 space-y-2.5">
@@ -1095,7 +1080,13 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
             )}
 
             {/* Center Hub (Local Machine) */}
-            <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center z-10">
+            <div
+              className={`absolute left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center z-10 transition-all ${
+                isNextTheme && (!coreOverview?.activeVersion || !runner.running || remotePeers.length === 0)
+                  ? "top-[40%]"
+                  : "top-1/2"
+              }`}
+            >
               <button
                 onClick={(e) => {
                   e.stopPropagation();
@@ -1103,7 +1094,9 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
                 }}
                 disabled={busy}
                 title={runner.running ? "点击断开组网" : "点击连接组网"}
-                className="relative flex items-center justify-center w-16 h-16 bg-transparent border-none cursor-pointer p-0 transition-transform hover:scale-105"
+                className={`relative flex items-center justify-center ${
+                  isNextTheme ? "w-[52px] h-[52px]" : "w-16 h-16"
+                } bg-transparent border-none cursor-pointer p-0 transition-transform hover:scale-105`}
               >
                 {runner.running && !isPaperTheme && (
                   <div
@@ -1112,7 +1105,7 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
                   />
                 )}
                 <div
-                  className={`relative ${isNextTheme ? "w-12 h-12 rounded-2xl" : "w-14 h-14 rounded-full"} flex items-center justify-center transition`}
+                  className={`relative ${isNextTheme ? "w-11 h-11 rounded-2xl" : "w-14 h-14 rounded-full"} flex items-center justify-center transition`}
                   style={{
                     background: isPaperTheme
                       ? "var(--nd-card)"
@@ -1127,16 +1120,16 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
                       : runner.running
                       ? "var(--nd-accent)"
                       : "var(--nd-text2)",
-                    boxShadow: isNextTheme && runner.running ? "0 0 0 6px var(--nd-accent-subtle)" : undefined,
+                    boxShadow: isNextTheme && runner.running ? "0 0 0 5px var(--nd-accent-subtle)" : undefined,
                   }}
                 >
-                  <DeviceGlyph kind={hubKind} size={isNextTheme ? 21 : 24} />
+                  <DeviceGlyph kind={hubKind} size={isNextTheme ? 20 : 24} />
                 </div>
               </button>
-              <div className="text-[12px] font-semibold mt-0.5">
+              <div className="text-[12px] font-semibold mt-1 leading-tight">
                 {runner.localHostname || activeProfile?.hostname || "本机"}
               </div>
-              <div className="text-[10.5px] font-mono" style={{ color: "var(--nd-text3)" }}>
+              <div className="text-[10.5px] font-mono leading-tight mt-0.5" style={{ color: "var(--nd-text3)" }}>
                 {isNextTheme
                   ? "LOCALHOST"
                   : runner.localIpv4 || (runner.running ? "获取 IP 中..." : "点击中心图标连接")}
@@ -1271,43 +1264,55 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
 
             {/* Bottom Smart Hint inside Radar */}
             {!coreOverview?.activeVersion ? (
-              <div className="absolute inset-x-5 bottom-4 flex flex-col items-center text-center z-20">
-                <div className="text-[13px] font-semibold">尚未安装 EasyTier 独立核心</div>
-                <div className="text-[12px] mt-0.5" style={{ color: "var(--nd-text3)" }}>
-                  核心不随 GUI 打包，点击前往一键在线下载或导入本地核心
-                </div>
+              <div className={`absolute inset-x-4 ${isNextTheme ? "bottom-3" : "bottom-4"} flex flex-col items-center text-center z-20`}>
+                <div className="text-[12.5px] font-semibold">尚未安装 EasyTier 独立核心</div>
+                {!isNextTheme && (
+                  <div className="text-[12px] mt-0.5" style={{ color: "var(--nd-text3)" }}>
+                    核心不随 GUI 打包，点击前往一键在线下载或导入本地核心
+                  </div>
+                )}
                 <button
                   onClick={() => handleOpenSettings("core")}
-                  className="nd-btn-primary mt-2.5"
-                  style={{ padding: "6px 14px" }}
+                  className={`nd-btn-primary ${isNextTheme ? "mt-1.5" : "mt-2.5"}`}
+                  style={{ padding: isNextTheme ? "4px 12px" : "6px 14px" }}
                 >
                   前往下载 ET 核心
                 </button>
               </div>
             ) : !runner.running ? (
-              <div className="absolute inset-x-5 bottom-4 flex flex-col items-center text-center z-20">
-                <div className="text-[13px] font-semibold">准备就绪 · {activeProfile?.name}</div>
-                <div className="text-[12px] mt-0.5" style={{ color: "var(--nd-text3)" }}>
-                  点击下方按钮或雷达中心图标加入虚拟组网
+              isNextTheme ? (
+                <div className="absolute inset-x-4 bottom-3 flex flex-col items-center text-center z-20">
+                  <div className="text-[11.5px]" style={{ color: "var(--nd-text3)" }}>
+                    点击上方开关或中心图标加入虚拟组网
+                  </div>
                 </div>
-                <button
-                  disabled={busy}
-                  onClick={() => handleToggleConnect(true)}
-                  className="nd-btn-primary mt-2.5"
-                  style={{ padding: "6px 18px" }}
-                >
-                  <Radio size={13} />
-                  {busy ? "启动中..." : "立即连接"}
-                </button>
-              </div>
+              ) : (
+                <div className="absolute inset-x-5 bottom-4 flex flex-col items-center text-center z-20">
+                  <div className="text-[13px] font-semibold">准备就绪 · {activeProfile?.name}</div>
+                  <div className="text-[12px] mt-0.5" style={{ color: "var(--nd-text3)" }}>
+                    点击下方按钮或雷达中心图标加入虚拟组网
+                  </div>
+                  <button
+                    disabled={busy}
+                    onClick={() => handleToggleConnect(true)}
+                    className="nd-btn-primary mt-2.5"
+                    style={{ padding: "6px 18px" }}
+                  >
+                    <Radio size={13} />
+                    {busy ? "启动中..." : "立即连接"}
+                  </button>
+                </div>
+              )
             ) : remotePeers.length === 0 ? (
-              <div className="absolute inset-x-5 bottom-4 flex flex-col items-center text-center z-20">
-                <div className="text-[12.5px] font-medium" style={{ color: "var(--nd-text2)" }}>
+              <div className={`absolute inset-x-4 ${isNextTheme ? "bottom-3" : "bottom-4"} flex flex-col items-center text-center z-20`}>
+                <div className="text-[12px] font-medium" style={{ color: "var(--nd-text2)" }}>
                   正在扫描同网络设备...
                 </div>
-                <div className="text-[11.5px] mt-0.5" style={{ color: "var(--nd-text3)" }}>
-                  其他设备使用相同网络名称与密钥加入后将自动出现在雷达上
-                </div>
+                {!isNextTheme && (
+                  <div className="text-[11.5px] mt-0.5" style={{ color: "var(--nd-text3)" }}>
+                    其他设备使用相同网络名称与密钥加入后将自动出现在雷达上
+                  </div>
+                )}
               </div>
             ) : null}
           </div>
@@ -1559,38 +1564,27 @@ export const MainWindow: React.FC<MainWindowProps> = ({ settings, isDark }) => {
         )}
       </main>
 
-      {/* 4. COMPACT FOOTER (38px) */}
-      <footer
-        className="h-[38px] px-4 flex items-center justify-between shrink-0 text-[12px]"
-        style={{ borderTop: "1px solid var(--nd-border)" }}
-      >
-        <div className="flex items-center gap-1.5 min-w-0" style={{ color: "var(--nd-text2)" }}>
-          <RefreshCw
-            size={12}
-            className={runner.starting ? "animate-spin shrink-0" : "shrink-0"}
-          />
-          <span className="truncate">
-            {isNextTheme ? "EasyTier Core " : "核心: "}
-            <strong style={{ color: "var(--nd-text)" }}>
-              {coreOverview?.activeVersion || "未安装"}
-            </strong>
-            {!isNextTheme && (coreOverview?.portableMode ? " (便携)" : " (独立)")}
-          </span>
-        </div>
-
-        {isNextTheme && (
-          <div
-            className="flex items-center gap-1.5 text-[11.5px] font-medium shrink-0"
-            style={{ color: runner.running ? "var(--nd-success)" : "var(--nd-text3)" }}
-          >
-            <span
-              className="w-[6px] h-[6px] rounded-full"
-              style={{ background: runner.running ? "var(--nd-success)" : "var(--nd-text3)" }}
+      {/* 4. COMPACT FOOTER (Mica & Paper only; Next theme removes bottom footer bar for cleaner topology space) */}
+      {!isNextTheme && (
+        <footer
+          className="h-[38px] px-4 flex items-center justify-between shrink-0 text-[12px]"
+          style={{ borderTop: "1px solid var(--nd-border)" }}
+        >
+          <div className="flex items-center gap-1.5 min-w-0" style={{ color: "var(--nd-text2)" }}>
+            <RefreshCw
+              size={12}
+              className={runner.starting ? "animate-spin shrink-0" : "shrink-0"}
             />
-            {runner.running ? "正常运行" : "未运行"}
+            <span className="truncate">
+              核心:{" "}
+              <strong style={{ color: "var(--nd-text)" }}>
+                {coreOverview?.activeVersion || "未安装"}
+              </strong>
+              {coreOverview?.portableMode ? " (便携)" : " (独立)"}
+            </span>
           </div>
-        )}
-      </footer>
+        </footer>
+      )}
     </div>
   );
 };
